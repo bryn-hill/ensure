@@ -42,10 +42,15 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
 # Ensure.Flags
 *.db
 *.db-shm
 *.db-wal
 dotnet/src/Ensure.Flags.Server/wwwroot/
-bin/
-obj/

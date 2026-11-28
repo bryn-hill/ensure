@@ -9,6 +9,12 @@
       ],
       "@ensure/flags": [
         "./dist/flags"
+      ],
+      "@ensure/diagnostics": [
+        "./dist/diagnostics"
+      ],
+      "@ensure/bug-reporter": [
+        "./dist/bug-reporter"
       ]
     },
     "strict": true,
@@ -46,6 +52,15 @@
     },
     {
       "path": "./packages/flags-admin/tsconfig.app.json"
+    },
+    {
+      "path": "./packages/diagnostics/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/diagnostics/tsconfig.spec.json"
+    },
+    {
+      "path": "./samples/sample-app/tsconfig.app.json"
     }
   ]
 }

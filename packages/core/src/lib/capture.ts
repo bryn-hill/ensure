@@ -330,7 +330,7 @@ export class EnsureCapture {
       el.getAttribute('title') ??
       (el instanceof HTMLInputElement ? el.value || el.name : el.textContent) ??
       '';
-    const text = this.redactor.redactText(label.replace(/\s+/g, ' ').trim()).slice(0, 60);
+    const text = this.redactor.redactText(label.replace(/[“”"]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 60);
     return text ? `“${text}”` : `<${el.tagName.toLowerCase()}>`;
   }
 }

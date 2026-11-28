@@ -1,0 +1,130 @@
+@if (showLauncher && !reporter.isOpen()) {
+  <button type="button" class="launcher" [class.left]="position === 'bottom-left'" (click)="reporter.open()"
+          [disabled]="reporter.busy()" aria-label="Report a bug">
+    <span class="ico" [innerHTML]="icon('bug')"></span><span class="label">Report a bug</span>
+  </button>
+}
+
+@if (reporter.isOpen()) {
+  <div class="backdrop" (click)="close()"></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ens-title">
+    <section class="stage">
+      @if (screenshot(); as shot) {
+        <ensure-annotator class="canvas" [screenshot]="shot" [shapes]="shapes()" (shapesChange)="setShapes($event)"
+                          [tool]="tool()" [color]="color()" />
+      } @else if (reporter.busy()) {
+        <div class="placeholder"><span class="spinner"></span>Taking a private screenshot…</div>
+      } @else {
+        <div class="placeholder">No screenshot. <button type="button" class="link" (click)="recapture()">Try again</button></div>
+      }
+      @if (reporter.busy() && screenshot()) { <div class="busy"><span class="spinner"></span></div> }
+
+      <div class="dock" role="toolbar" aria-label="Annotation tools">
+        @for (t of tools; track t.id) {
+          <button type="button" [class.on]="tool() === t.id" (click)="tool.set(t.id)" [title]="t.label" [attr.aria-label]="t.label"
+                  [attr.aria-pressed]="tool() === t.id" [innerHTML]="icon(t.id)"></button>
+        }
+        <i></i>
+        @for (c of colors; track c) {
+          <button type="button" class="swatch" [class.on]="color() === c" [style.--c]="c" (click)="color.set(c)" [attr.aria-label]="'Colour ' + c"></button>
+        }
+        <i></i>
+        <button type="button" (click)="undo()" [disabled]="!canUndo()" title="Undo (Ctrl+Z)" aria-label="Undo" [innerHTML]="icon('undo')"></button>
+        <button type="button" (click)="redo()" [disabled]="!canRedo()" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" [innerHTML]="icon('redo')"></button>
+        <button type="button" (click)="clearShapes()" [disabled]="!shapes().length" title="Clear all" aria-label="Clear all" [innerHTML]="icon('trash')"></button>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <header>
+        <h2 id="ens-title">Report a bug</h2>
+        <button type="button" class="x" (click)="close()" aria-label="Close" [innerHTML]="icon('close')"></button>
+      </header>
+
+      @if (phase() === 'sent') {
+        <div class="sent">
+          <span class="ok" [innerHTML]="icon('check')"></span>
+          <h3>Thanks, it's sent</h3>
+          <p>The team has your report with the screenshot and logs.</p>
+          <code>{{ sentId() }}</code>
+          <button type="button" class="primary" (click)="close()">Done</button>
+        </div>
+      } @else {
+        <div class="body">
+          <label class="field">
+            <span>What went wrong?</span>
+            <input name="title" [(ngModel)]="title" maxlength="300" placeholder="e.g. Total shows the wrong currency" autofocus />
+          </label>
+          <label class="field">
+            <span>Steps or details</span>
+            <textarea name="description" [(ngModel)]="description" rows="4" placeholder="What did you do, what did you expect?"></textarea>
+          </label>
+
+          <div class="field">
+            <span>Kind</span>
+            <div class="seg">
+              @for (k of kinds; track k.value) {
+                <button type="button" [class.on]="kind === k.value" (click)="kind = k.value">{{ k.label }}</button>
+              }
+            </div>
+          </div>
+
+          @if (modes.length > 1) {
+            <div class="field">
+              <span>Text in screenshot</span>
+              <div class="seg">
+                @for (m of modes; track m) {
+                  <button type="button" [class.on]="mode() === m" (click)="setMode(m)" [disabled]="reporter.busy()">{{ modeLabels[m] }}</button>
+                }
+              </div>
+              <small class="hint"><span [innerHTML]="icon('lock')"></span>
+                @switch (mode()) {
+                  @case ('scramble-all') { All text is scrambled before it leaves your browser. }
+                  @case ('scramble-marked') { Only areas marked private are scrambled. Typed values stay hidden. }
+                  @default { Text is shown as is. Passwords and private areas stay hidden. }
+                }
+              </small>
+            </div>
+          }
+
+          @if (pins().length) {
+            <div class="field">
+              <span>Pin notes</span>
+              @for (p of pins(); track p.id) {
+                <div class="pin-row"><b [style.background]="p.color">{{ p.n }}</b>
+                  <input [ngModel]="p.note" (ngModelChange)="setPinNote(p.id, $event)" placeholder="What's wrong here?" /></div>
+              }
+            </div>
+          }
+
+          <div class="field">
+            <span>Attached automatically</span>
+            <div class="chips">
+              <span class="chip" [class.ok]="!!screenshot()">{{ screenshot() ? '✓' : '–' }} screenshot</span>
+              <span class="chip ok">✓ {{ counts().console }} console</span>
+              <span class="chip ok">✓ {{ counts().network }} requests</span>
+              @if (counts().errors) { <span class="chip bad">{{ counts().errors }} errors</span> }
+              @if (counts().failed) { <span class="chip bad">{{ counts().failed }} failed</span> }
+              <span class="chip ok">✓ environment</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="attach"><span [innerHTML]="icon('clip')"></span> Attach files
+              <input type="file" multiple (change)="addFiles($event)" hidden /></label>
+            @for (f of files(); track $index) {
+              <div class="file">{{ f.name }} <button type="button" class="link" (click)="removeFile($index)">remove</button></div>
+            }
+          </div>
+        </div>
+
+        <footer>
+          @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+          <button type="button" class="primary" (click)="send()" [disabled]="phase() === 'sending' || reporter.busy()">
+            @if (phase() === 'sending') { <span class="spinner light"></span> Sending… } @else { Send report }
+          </button>
+        </footer>
+      }
+    </aside>
+  </div>
+}
