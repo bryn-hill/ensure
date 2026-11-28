@@ -1,0 +1,13 @@
+# Ensure playground: `docker compose up --build`, then open http://localhost:5100
+services:
+  playground:
+    build:
+      context: .
+      dockerfile: dotnet/samples/Ensure.Playground/Dockerfile
+    ports:
+      - "5100:8080"
+    volumes:
+      - playground-data:/app/App_Data   # flags, experiment events and bug reports survive restarts
+
+volumes:
+  playground-data:

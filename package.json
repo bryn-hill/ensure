@@ -13,7 +13,10 @@
     "test:flags": "ng test flags --watch=false --browsers=ChromeHeadlessCI",
     "build:flags-admin": "ng build core && ng build flags && ng build flags-admin",
     "start:flags-admin": "ng serve flags-admin",
-    "test:flags-admin": "ng test flags-admin --watch=false"
+    "test:flags-admin": "ng test flags-admin --watch=false",
+    "playground:build": "ng build core && ng build diagnostics && ng build flags && ng build bug-reporter && ng build playground && ng build flags-admin --configuration playground",
+    "playground": "npm run playground:build && dotnet run --project dotnet/samples/Ensure.Playground",
+    "playground:dev": "ng serve playground"
   },
   "prettier": {
     "printWidth": 100,

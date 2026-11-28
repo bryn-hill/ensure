@@ -1,0 +1,6 @@
+{
+  "/api": { "target": "http://localhost:5100", "secure": false },
+  "/_ensure": { "target": "http://localhost:5100", "secure": false },
+  "/flags-admin": { "target": "http://localhost:5100", "secure": false },
+  "/health": { "target": "http://localhost:5100", "secure": false }
+}

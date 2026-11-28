@@ -70,6 +70,9 @@
     },
     {
       "path": "./examples/bug-reporter-demo/tsconfig.app.json"
+    },
+    {
+      "path": "./samples/playground/tsconfig.app.json"
     }
   ]
 }

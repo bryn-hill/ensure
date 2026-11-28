@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Ensure.Flags brings EF Core 9; everything in this host uses that version. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.11" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Ensure.Diagnostics\Ensure.Diagnostics.csproj" />
+    <ProjectReference Include="..\..\src\Ensure.BugReports\Ensure.BugReports.csproj" />
+    <ProjectReference Include="..\..\src\Ensure.Flags\Ensure.Flags.csproj" />
+    <ProjectReference Include="..\..\src\Ensure.Flags.Client\Ensure.Flags.Client.csproj" />
+  </ItemGroup>
+</Project>

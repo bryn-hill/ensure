@@ -9,3 +9,4 @@ out-tsc
 **/*.db-shm
 **/*.db-wal
 dotnet/src/Ensure.Flags.Server/wwwroot
+**/App_Data
