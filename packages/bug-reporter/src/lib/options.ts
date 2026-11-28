@@ -14,6 +14,13 @@ export interface BugReporterOptions {
   apiKey?: string;
   /** Override the ingest URL. Default `${ENSURE_CONFIG.endpoint}/bug-reports/reports`. */
   endpoint?: string;
+  /**
+   * Whether the screenshot starts switched on. The reporter can switch it off (or on) in the dialog.
+   * Default true. When false, nothing is captured until the reporter asks for a screenshot.
+   */
+  screenshot?: boolean;
+  /** Set false to remove screenshots entirely (no capture, no toggle, no annotation tools). Default true. */
+  allowScreenshot?: boolean;
   /** Starting text mode. Default 'scramble-all' (safe for production). */
   textMode?: TextMode;
   /** Modes the reporter may switch to in the dialog. Default all three. */

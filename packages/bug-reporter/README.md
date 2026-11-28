@@ -1,6 +1,6 @@
 # @ensure/bug-reporter
 
-In-app bug reporting for Angular 20+. One click takes a **private screenshot** of the page (rendered from the DOM, with text scrambled before it leaves the browser), lets the reporter **annotate** it (squiggle, pen, highlighter, arrow, box, blur, numbered pins), and sends it with **console, network, errors, breadcrumbs, environment and feature flags** to `Ensure.BugReports` on your .NET backend.
+In-app bug reporting for Angular 20+. One click takes an optional **private screenshot** of the page (rendered from the DOM, with text scrambled before it leaves the browser), lets the reporter **annotate** it (squiggle, pen, highlighter, arrow, box, blur, numbered pins), and sends it with **console, network, errors, breadcrumbs, environment and feature flags** to `Ensure.BugReports` on your .NET backend.
 
 ## Setup
 
@@ -43,6 +43,8 @@ Scrambling swaps each letter for a random letter of the same case and each digit
 | `shortcut` | `'ctrl+shift+b'` | `null` to disable |
 | `apiKey` | none | Sent as `X-Ensure-Key` |
 | `endpoint` | `${endpoint}/bug-reports/reports` | Override the ingest URL |
+| `screenshot` | `true` | Whether "Include a screenshot" starts on. The reporter can switch it either way; when off, nothing is captured or sent |
+| `allowScreenshot` | `true` | `false` removes screenshots entirely (no capture, toggle or annotation tools) |
 | `textMode` | `'scramble-all'` | Starting mode |
 | `allowedTextModes` | all three | Hide `visible` in production, for example |
 | `images` | blur when scrambling | `keep`, `blur`, `hide` |

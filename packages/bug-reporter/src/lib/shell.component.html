@@ -7,9 +7,16 @@
 
 @if (reporter.isOpen()) {
   <div class="backdrop" (click)="close()"></div>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ens-title">
-    <section class="stage">
-      @if (screenshot(); as shot) {
+  <div class="modal" [class.no-stage]="!allowScreenshot" role="dialog" aria-modal="true" aria-labelledby="ens-title">
+    @if (allowScreenshot) {
+    <section class="stage" [class.off]="!includeScreenshot()">
+      @if (!includeScreenshot()) {
+        <div class="placeholder off-note">
+          <span [innerHTML]="icon('lock')"></span>
+          <div><b>No screenshot will be sent.</b><br>Only your description, logs and environment go with this report.</div>
+          <button type="button" class="ghost" (click)="toggleScreenshot(true)">Add a screenshot</button>
+        </div>
+      } @else if (screenshot(); as shot) {
         <ensure-annotator class="canvas" [screenshot]="shot" [shapes]="shapes()" (shapesChange)="setShapes($event)"
                           [tool]="tool()" [color]="color()" />
       } @else if (reporter.busy()) {
@@ -19,6 +26,7 @@
       }
       @if (reporter.busy() && screenshot()) { <div class="busy"><span class="spinner"></span></div> }
 
+      @if (includeScreenshot()) {
       <div class="dock" role="toolbar" aria-label="Annotation tools">
         @for (t of tools; track t.id) {
           <button type="button" [class.on]="tool() === t.id" (click)="tool.set(t.id)" [title]="t.label" [attr.aria-label]="t.label"
@@ -33,7 +41,9 @@
         <button type="button" (click)="redo()" [disabled]="!canRedo()" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" [innerHTML]="icon('redo')"></button>
         <button type="button" (click)="clearShapes()" [disabled]="!shapes().length" title="Clear all" aria-label="Clear all" [innerHTML]="icon('trash')"></button>
       </div>
+      }
     </section>
+    }
 
     <aside class="panel">
       <header>
@@ -69,7 +79,15 @@
             </div>
           </div>
 
-          @if (modes.length > 1) {
+          @if (allowScreenshot) {
+            <label class="switch">
+              <input type="checkbox" [checked]="includeScreenshot()" (change)="toggleScreenshot($any($event.target).checked)" />
+              <span class="track" aria-hidden="true"></span>
+              <span>Include a screenshot</span>
+            </label>
+          }
+
+          @if (includeScreenshot() && modes.length > 1) {
             <div class="field">
               <span>Text in screenshot</span>
               <div class="seg">
@@ -87,7 +105,7 @@
             </div>
           }
 
-          @if (pins().length) {
+          @if (includeScreenshot() && pins().length) {
             <div class="field">
               <span>Pin notes</span>
               @for (p of pins(); track p.id) {
@@ -100,7 +118,9 @@
           <div class="field">
             <span>Attached automatically</span>
             <div class="chips">
-              <span class="chip" [class.ok]="!!screenshot()">{{ screenshot() ? '✓' : '–' }} screenshot</span>
+              @if (includeScreenshot()) {
+                <span class="chip" [class.ok]="!!screenshot()">{{ screenshot() ? '✓' : '…' }} screenshot</span>
+              }
               <span class="chip ok">✓ {{ counts().console }} console</span>
               <span class="chip ok">✓ {{ counts().network }} requests</span>
               @if (counts().errors) { <span class="chip bad">{{ counts().errors }} errors</span> }
@@ -120,7 +140,7 @@
 
         <footer>
           @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-          <button type="button" class="primary" (click)="send()" [disabled]="phase() === 'sending' || reporter.busy()">
+          <button type="button" class="primary" (click)="send()" [disabled]="phase() === 'sending' || (includeScreenshot() && reporter.busy())">
             @if (phase() === 'sending') { <span class="spinner light"></span> Sending… } @else { Send report }
           </button>
         </footer>
