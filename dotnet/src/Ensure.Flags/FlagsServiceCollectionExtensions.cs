@@ -3,6 +3,7 @@ using Ensure.Flags.Services;
 using Ensure.Flags.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -30,6 +31,9 @@ public static class FlagsServiceCollectionExtensions
         services.AddSingleton<RulesetProvider>();
         services.AddSingleton<SdkKeyResolver>();
         services.AddScoped<AdminService>();
+        services.AddHttpClient(EntraDirectory.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(15));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<EntraDirectory>();
         services.AddScoped<ExperimentService>();
         services.AddScoped<EventIngest>();
         services.AddHostedService<FlagsInitializer>();

@@ -26,6 +26,7 @@ builder.Services.AddEnsure(o =>
     o.BootstrapToken = config["Ensure:Flags:BootstrapToken"];
     o.SeedDemoData = config.GetValue("Ensure:Flags:SeedDemo", builder.Environment.IsDevelopment());
     o.VersionPollInterval = TimeSpan.FromSeconds(config.GetValue("Ensure:Flags:VersionPollSeconds", 3));
+    config.GetSection("Ensure:Flags:Entra").Bind(o.Entra); // optional: search Entra users and groups in the admin UI
 });
 
 // ---- Auth: admin access tokens always; OIDC (JWT bearer) when an authority is configured ----

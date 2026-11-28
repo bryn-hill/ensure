@@ -99,6 +99,31 @@ public sealed class Validator
         }
     }
 
+    /// <summary>
+    /// Ring rollouts: checks the plan and rewrites each ring rule's conditions to "in any of rings 0..Stage", so the
+    /// evaluators (which ignore Rings) see an ordinary segment rule.
+    /// </summary>
+    public static void Rings(Validator v, IReadOnlyList<Rule> rules, ISet<string> segmentKeys)
+    {
+        for (int i = 0; i < rules.Count; i++)
+        {
+            if (rules[i].Rings is not { } plan) continue;
+            var f = $"rules[{i}].rings";
+            if (plan.Segments.Count == 0) { v.Add(f, "Add at least one ring."); continue; }
+            if (plan.Segments.Distinct().Count() != plan.Segments.Count) v.Add(f, "A segment can only be one ring.");
+            foreach (var s in plan.Segments.Where(s => !segmentKeys.Contains(s))) v.Add(f, $"Segment '{s}' doesn't exist.");
+            if (plan.Stage < 0 || plan.Stage >= plan.Segments.Count) { v.Add(f + ".stage", $"Stage must be between 0 and {plan.Segments.Count - 1}."); continue; }
+            rules[i].Clauses =
+            [
+                new Clause
+                {
+                    Attribute = "key", Op = Ops.InSegment,
+                    Values = plan.Segments.Take(plan.Stage + 1).Select(s => JsonSerializer.SerializeToElement(s)).ToList()
+                }
+            ];
+        }
+    }
+
     public static void Clauses(Validator v, string prefix, IReadOnlyList<Clause> clauses, ISet<string> segmentKeys)
     {
         for (int j = 0; j < clauses.Count; j++)

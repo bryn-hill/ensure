@@ -5,7 +5,15 @@ export type AccessRole = 'Viewer' | 'Editor' | 'Owner';
 export interface Me { name: string; role: AccessRole; anonymous: boolean }
 
 export interface EnvironmentDto { key: string; name: string; sortOrder: number; requiresComment: boolean; version: number; connectedSdks: number }
-export interface ProjectDto { key: string; name: string; environments: EnvironmentDto[] }
+export interface ProjectStats { flags: number; segments: number; runningExperiments: number; lastChangeAt?: string | null; lastChangeBy?: string | null }
+export interface ProjectDto { key: string; name: string; environments: EnvironmentDto[]; stats?: ProjectStats | null }
+export interface CreateProjectRequest { key: string; name: string; environments?: string[]; copyFrom?: string | null; copySegments?: boolean; copyFlags?: boolean }
+export interface CopyResultDto { segments: string[]; flags: string[]; skipped: string[] }
+
+export type DirectoryKind = 'user' | 'group';
+export interface DirectoryEntry { id: string; kind: DirectoryKind; displayName: string; detail?: string | null }
+export interface DirectoryStatus { enabled: boolean; tenantId?: string | null }
+export type RingAction = 'advance' | 'back' | 'release';
 
 export interface VariationDto { value: JsonValue; name?: string | null }
 

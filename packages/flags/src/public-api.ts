@@ -8,3 +8,4 @@ export * from './lib/flag.directive';
 export * from './lib/feature.guard';
 export * from './lib/evaluation/models';
 export * from './lib/evaluation/evaluator';
+export * from './lib/entra';

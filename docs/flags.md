@@ -8,7 +8,7 @@ Feature flags and A/B tests for Angular apps with a .NET backend. It runs on its
 | Service as a library | `dotnet/src/Ensure.Flags` | Host the same service inside your own ASP.NET Core app with `AddEnsure().AddFlags()` |
 | .NET SDK | `dotnet/src/Ensure.Flags.Client` | Evaluates locally from a streamed ruleset; `IRequestFlags`, `.RequireFlag()` |
 | Angular SDK | `packages/flags` (`@ensure/flags`) | Signals, `*ensureFlag`, `featureGuard()`, exposures and metrics |
-| Admin UI | `packages/flags-admin` | Rule builder with live preview, segments, experiments, audit log, keys |
+| Admin UI | `packages/flags-admin` | Projects, rule builder with live preview, ring rollouts, segments with Entra pickers, experiments, audit log, keys |
 | Shared spec | `spec/flags-evaluation` | Cases both evaluators must pass, so C# and TypeScript always agree |
 
 ## Run it
@@ -105,6 +105,52 @@ Evaluation order: **off** → **prerequisites** → **individual targets** → *
 - Production (any environment marked "requires comment") needs a comment on every change.
 - Kill switch: turns a flag off in every environment in one step.
 
+## Entra ID users, groups and ring rollouts
+
+Target people and Entra ID groups, and roll a flag out one group at a time: core stakeholders first, then management, then recruiters, then everyone.
+
+**1. Make segments from Entra groups.** Under **Segments**, each segment has an Entra ID card. Add groups (everyone in any of them gets in) and individual people. They are stored by object id, so renaming a group in Entra changes nothing. A segment can still mix in ordinary rules.
+
+**2. Add a ring rollout to a flag.** On the flag, **+ Ring rollout**, then add the segments in order. Ring 1 gets the flag first. The card shows which rings have it, which is next, and who is still waiting.
+
+**3. Move it along.** **Advance to …** gives the next ring the flag; **Back to …** takes it away again if something goes wrong; after the last ring, **Release to everyone** makes the rule's value the default and removes the ring rule. Each step is its own audited change (`flag.ring.advanced`, `flag.ring.rolled_back`, `flag.ring.released`), with a comment in production. Rings can differ per environment, e.g. everyone in staging while production is still at ring 1. Scripts and pipelines can do the same:
+
+```bash
+curl -X POST "$FLAGS/_ensure/flags/admin/projects/orders/flags/orders.bulk-edit/environments/production/rules/rings/rings" \
+  -H "Authorization: Bearer $ENS_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"action":"advance","comment":"Management next"}'
+```
+
+A segment used as a ring can't be deleted, even before its turn. Under the hood a ring rule is an ordinary "in segment" rule that the server rewrites on every save, so both SDKs evaluate it without knowing about rings.
+
+**4. Send the ids from your apps.**
+
+- .NET: `IRequestFlags` already does. The user key is the Entra object id (`oid`, the same in every app in the tenant), and `groups`, `roles`, `email` (from `preferred_username` when there's no email) and `tenantId` are added from the token.
+- Angular with MSAL: `await flags.identify(entraContext(msal.instance.getActiveAccount()?.idTokenClaims))`. Pass extra attributes as a second argument.
+- Turn on the groups claim in the app registration (**Token configuration → Add groups claim → Security groups**). Entra leaves groups out of tokens for users in more than 200 groups; add them in `AddFlagsClient(..., ctx => ctx.Enrich = ...)` from Graph if that applies to you.
+- What the browser sends decides what someone sees, not what they may do. Keep authorization on the server.
+- With the diagnostics panel, switching persona swaps the user's groups, so you can check each ring without extra accounts.
+
+**Search the directory by name (optional).** Without this, the pickers take pasted object ids. With it, editors search Entra users and groups by name. Create an app registration with the Microsoft Graph application permissions `User.Read.All` and `GroupMember.Read.All` (admin consent), and a client secret, then set:
+
+| Setting | Notes |
+| --- | --- |
+| `Ensure:Flags:Entra:TenantId` | Directory (tenant) id |
+| `Ensure:Flags:Entra:ClientId` | Application (client) id |
+| `Ensure:Flags:Entra:ClientSecret` | Keep it in an environment variable or secret store (`Ensure__Flags__Entra__ClientSecret`) |
+| `Ensure:Flags:Entra:GraphBaseUrl` | Defaults to `https://graph.microsoft.com/v1.0` |
+
+Directory lookups are only used to show names in the admin UI. Evaluation never calls Graph.
+
+## Many projects
+
+Make one project per app. Each has its own flags, segments, environments, SDK keys and audit log, and the project switcher in the sidebar moves between them.
+
+- **All projects** shows every project with its flag and segment counts, running experiments, environments (green when an SDK is connected now) and the last change.
+- **New project** can start empty or as a copy of another project: its segments (the usual Entra groups), and optionally its flags, switched off and without rules.
+- **Copy to** on a segment or a flag (in its settings) copies it into another project. Segments it depends on come along; keys that already exist there are left alone. Copies are independent afterwards.
+- Rename projects, rename environments, choose which ones need a comment, and add environments from the same page.
+
 ## A/B tests
 
 An experiment is a percentage rollout with an experiment key, on a flag's fallthrough or on one rule, in one environment.
@@ -136,6 +182,7 @@ In Development, anonymous requests are treated as Owner so you can try it withou
 | `Ensure:Flags:BootstrapToken` | none | First Owner token. Must start with `ens_`. Only used while there are no tokens. |
 | `Ensure:Flags:SeedDemo` | true in Development | Creates the "Storefront demo" project when the database is empty |
 | `Ensure:Flags:VersionPollSeconds` | 3 | How quickly changes made on another instance reach this one's SDK streams |
+| `Ensure:Flags:Entra:*` | none | Optional Graph access for searching Entra users and groups (see above) |
 | `Auth:Oidc:Authority`, `Audience`, `RoleClaim` | none, none, `roles` | Optional JWT bearer sign-in |
 
 The schema is created on startup (`EnsureCreated`). EF migrations will replace that before the first schema change.

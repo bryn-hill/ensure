@@ -34,6 +34,18 @@ export interface Rule {
   description?: string | null;
   clauses: Clause[];
   serve: Serve;
+  /**
+   * Staged rollout to groups, e.g. core stakeholders → management → recruiters. The flags service rewrites
+   * `clauses` from it on save; evaluators ignore it.
+   */
+  rings?: RingPlan | null;
+}
+
+/** Ordered segment keys; the rule matches anyone in rings 0 to `stage`. */
+export interface RingPlan {
+  segments: string[];
+  /** 0-based index of the last ring that has the rule's value. */
+  stage: number;
 }
 
 export type Op =

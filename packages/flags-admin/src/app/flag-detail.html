@@ -107,10 +107,55 @@
             <button class="ghost" (click)="moveRule(i, 1)" [disabled]="ro || i === d.rules.length - 1" aria-label="Move rule down" title="Move down">↓</button>
             <button class="ghost" (click)="removeRule(i)" [disabled]="ro || isLocked(r.serve)" aria-label="Delete rule" title="Delete rule">✕</button>
           </div>
-          @for (c of r.clauses; track c; let ci = $index) {
-            <ef-clause [clause]="c" [first]="ci === 0" [segments]="segments()" [disabled]="ro" (changed)="touch()" (remove)="removeClause(r, ci)" />
+          @if (r.rings; as plan) {
+            <div class="rings" role="list" aria-label="Rings">
+              @for (seg of plan.segments; track seg; let ri = $index) {
+                <div class="ring" role="listitem" [class.live]="ri <= plan.stage" [class.next]="ri === plan.stage + 1">
+                  <span class="ring-no">{{ ri + 1 }}</span>
+                  <div class="ring-name">
+                    <span>{{ segmentName(seg) }}</span>
+                    <span class="muted" style="font-size: 12px">{{ ri <= plan.stage ? 'Has it' : ri === plan.stage + 1 ? 'Next' : 'Waiting' }} · <a [routerLink]="['/segments']">{{ seg }}</a></span>
+                  </div>
+                  <span class="spacer"></span>
+                  <button class="ghost" (click)="moveRing(r, ri, -1)" [disabled]="ro || ri === 0" aria-label="Move ring earlier">↑</button>
+                  <button class="ghost" (click)="moveRing(r, ri, 1)" [disabled]="ro || ri === plan.segments.length - 1" aria-label="Move ring later">↓</button>
+                  <button class="ghost" (click)="removeRing(r, ri)" [disabled]="ro || plan.segments.length === 1" aria-label="Remove ring">✕</button>
+                </div>
+              }
+              <div class="ring everyone" [class.next]="plan.stage === plan.segments.length - 1">
+                <span class="ring-no">∞</span>
+                <div class="ring-name"><span>Everyone</span><span class="muted" style="font-size: 12px">Released when the last ring is happy</span></div>
+              </div>
+            </div>
+            <div class="row">
+              <select #addRingSel aria-label="Add a ring" [disabled]="ro" (change)="addRing(r, addRingSel.value); addRingSel.value = ''">
+                <option value="">+ Add a ring (segment)…</option>
+                @for (s of segments(); track s.key) { @if (!plan.segments.includes(s.key)) { <option [value]="s.key">{{ s.name }}</option> } }
+              </select>
+              <a routerLink="/segments" class="muted" style="font-size: 12px">Make a segment from Entra groups</a>
+            </div>
+            @if (plan.segments.length) {
+              <div class="row ring-actions">
+                <button (click)="ringStep(r, 'back')" [disabled]="ro || plan.stage === 0 || saving()">← Back to {{ plan.stage > 0 ? segmentName(plan.segments[plan.stage - 1]) : 'previous' }}</button>
+                @if (plan.stage < plan.segments.length - 1) {
+                  <button class="primary" (click)="ringStep(r, 'advance')" [disabled]="ro || saving()">Advance to {{ segmentName(plan.segments[plan.stage + 1]) }} →</button>
+                } @else {
+                  <button class="primary" (click)="ringStep(r, 'release')" [disabled]="ro || saving()">Release to everyone →</button>
+                }
+                <span class="spacer"></span>
+                @if (!dirty() && !isNewRule(r.id)) {
+                  <input [(ngModel)]="ringComment" [placeholder]="needsComment() ? 'Comment (required)' : 'Comment (optional)'" aria-label="Comment for this step" style="width: 200px">
+                } @else {
+                  <span class="muted" style="font-size: 12px">Part of your unsaved changes</span>
+                }
+              </div>
+            }
+          } @else {
+            @for (c of r.clauses; track c; let ci = $index) {
+              <ef-clause [clause]="c" [first]="ci === 0" [segments]="segments()" [disabled]="ro" (changed)="touch()" (remove)="removeClause(r, ci)" />
+            }
+            <div><button class="ghost" (click)="addClause(r)" [disabled]="ro">+ and…</button></div>
           }
-          <div><button class="ghost" (click)="addClause(r)" [disabled]="ro">+ and…</button></div>
           <ef-serve [serve]="r.serve" [variations]="f.variations" [disabled]="ro" [locked]="isLocked(r.serve)" [rev]="rev()" (changed)="touch()" />
           @for (e of errorsFor('rules[' + i + ']'); track e) { <div class="error-text">{{ e }}</div> }
         </section>
@@ -124,6 +169,7 @@
 
       <div class="row">
         <button class="dashed" (click)="addRule()" [disabled]="ro">+ Add rule</button>
+        <button class="dashed" (click)="addRingRollout()" [disabled]="ro" title="Roll out to groups one after another">+ Ring rollout</button>
         <button class="dashed" (click)="addTarget()" [disabled]="ro">+ Target individuals</button>
         <button class="dashed" (click)="addPrerequisite()" [disabled]="ro">+ Prerequisite</button>
         <span class="spacer"></span>
@@ -159,6 +205,12 @@
             <label class="check"><input type="checkbox" [(ngModel)]="settings.temporary"> Temporary</label>
             <label class="check"><input type="checkbox" [(ngModel)]="settings.client"> Available to browser SDKs</label>
             <span class="spacer"></span>
+            @if (otherProjects().length) {
+              <select #copySel aria-label="Copy flag to project" [disabled]="!state.canEdit()">
+                @for (p of otherProjects(); track p.key) { <option [value]="p.key">{{ p.name }}</option> }
+              </select>
+              <button class="ghost" (click)="copyTo(copySel.value)" [disabled]="!state.canEdit()" title="Copies the definition, switched off, without rules">Copy to project</button>
+            }
             <button class="ghost" (click)="archive()" [disabled]="!state.canEdit()">{{ f.archived ? 'Restore' : 'Archive' }}</button>
             <button (click)="settingsOpen = false">Cancel</button>
             <button class="primary" (click)="saveSettings()" [disabled]="!state.canEdit()">Save settings</button>

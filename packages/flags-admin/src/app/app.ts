@@ -27,13 +27,16 @@ import { AppState } from './state';
       <div class="shell">
         <nav class="side" aria-label="Main">
           <div class="brand"><span class="logo">⚑</span> Ensure Flags</div>
-          @if (state.projects().length > 1) {
-            <select aria-label="Project" [ngModel]="state.project()!.key" (ngModelChange)="state.selectProject($event)">
-              @for (p of state.projects(); track p.key) { <option [value]="p.key">{{ p.name }}</option> }
-            </select>
-          } @else {
-            <div class="project muted">{{ state.project()!.name }}</div>
+          @if (state.project()) {
+            <label class="proj-switch">
+              <span class="muted">Project</span>
+              <select aria-label="Project" [ngModel]="state.project()!.key" (ngModelChange)="state.selectProject($event)">
+                @for (p of state.projects(); track p.key) { <option [value]="p.key">{{ p.name }}</option> }
+              </select>
+            </label>
           }
+          <a routerLink="/projects" routerLinkActive="active">All projects <span class="count">{{ state.projects().length }}</span></a>
+          <div class="sep"></div>
           <a routerLink="/flags" routerLinkActive="active">Flags</a>
           <a routerLink="/segments" routerLinkActive="active">Segments</a>
           <a routerLink="/experiments" routerLinkActive="active">Experiments</a>
@@ -73,7 +76,10 @@ import { AppState } from './state';
     .shell { display: flex; min-height: 100vh; }
     .side { width: 208px; flex: none; background: var(--bg-darker); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; }
     .brand { font-weight: 600; padding: 0 8px 12px; display: flex; gap: 8px; align-items: center; }
-    .side select, .project { margin: 0 8px 12px; }
+    .proj-switch { display: flex; flex-direction: column; gap: 4px; margin: 0 8px 8px; font-size: 12px; }
+    .proj-switch select { font-size: 14px; }
+    .count { float: right; color: var(--comment); font-size: 12px; }
+    .sep { height: 1px; background: var(--selection); margin: 8px; }
     .side a { color: var(--fg); padding: 6px 8px; border-radius: 2px; border-left: 2px solid transparent; }
     .side a:hover { background: var(--bg-dark); text-decoration: none; }
     .side a.active { background: var(--bg-dark); border-left-color: var(--pink); }
@@ -124,7 +130,7 @@ export class App {
   protected async createProject(e: Event): Promise<void> {
     e.preventDefault();
     try {
-      await this.api.createProject(this.newProjectKey, this.newProjectName);
+      await this.api.createProject({ key: this.newProjectKey, name: this.newProjectName });
       await this.state.reloadProjects();
       this.state.selectProject(this.newProjectKey);
     } catch (err) {
