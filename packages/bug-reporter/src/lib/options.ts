@@ -40,6 +40,8 @@ export const BUG_REPORTER_OPTIONS = new InjectionToken<BugReporterOptions>('BUG_
 export interface BugReportContribution {
   flags?: Record<string, unknown>;
   context?: Record<string, unknown>;
+  /** Any other key (e.g. `experiments` from @ensure/flags) is added to the report context under that key. */
+  [key: string]: Record<string, unknown> | undefined;
 }
 export type BugReportContextProvider = () => BugReportContribution | Promise<BugReportContribution> | null | undefined;
 

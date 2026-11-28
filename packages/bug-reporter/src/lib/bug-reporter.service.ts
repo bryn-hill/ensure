@@ -107,8 +107,13 @@ export class BugReporter {
     for (const fn of this.contributors) {
       try {
         const c = await fn();
-        if (c?.flags) flags = { ...flags, ...c.flags };
-        if (c?.context) context = { ...context, ...c.context };
+        if (!c) continue;
+        for (const [key, value] of Object.entries(c)) {
+          if (!value || typeof value !== 'object') continue;
+          if (key === 'flags') flags = { ...flags, ...value };
+          else if (key === 'context') context = { ...context, ...value };
+          else context = { ...context, [key]: { ...((context?.[key] as object) ?? {}), ...value } };
+        }
       } catch (e) {
         // A broken contributor must never stop a report.
       }
