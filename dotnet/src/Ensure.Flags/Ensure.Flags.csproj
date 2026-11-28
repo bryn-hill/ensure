@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>Ensure.Flags</PackageId>
+    <Description>Feature flag and A/B testing service for ASP.NET Core: admin API, SDK endpoints, live updates over SSE, audit log and experiment results. Plugs into Ensure.Core via ensure.AddFlags().</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.11" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.11" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Ensure.Flags.Evaluation/Ensure.Flags.Evaluation.csproj" />
+    <ProjectReference Include="../Ensure.Core/Ensure.Core.csproj" />
+  </ItemGroup>
+</Project>

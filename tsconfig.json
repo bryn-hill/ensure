@@ -7,8 +7,14 @@
       "@ensure/core": [
         "./dist/core"
       ],
+      "@ensure/flags": [
+        "./dist/flags"
+      ],
       "@ensure/diagnostics": [
         "./dist/diagnostics"
+      ],
+      "@ensure/bug-reporter": [
+        "./dist/bug-reporter"
       ]
     },
     "strict": true,
@@ -45,7 +51,25 @@
       "path": "./packages/diagnostics/tsconfig.spec.json"
     },
     {
+      "path": "./packages/flags/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/flags/tsconfig.spec.json"
+    },
+    {
+      "path": "./packages/bug-reporter/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/bug-reporter/tsconfig.spec.json"
+    },
+    {
+      "path": "./packages/flags-admin/tsconfig.app.json"
+    },
+    {
       "path": "./samples/sample-app/tsconfig.app.json"
+    },
+    {
+      "path": "./examples/bug-reporter-demo/tsconfig.app.json"
     }
   ]
 }

@@ -1,0 +1,3 @@
+{
+  "/_ensure": { "target": "http://localhost:5080", "secure": false, "changeOrigin": true }
+}

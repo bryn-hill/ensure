@@ -1,0 +1,40 @@
+# Ensure Flags with Postgres. From this folder:
+#   ENSURE_FLAGS_BOOTSTRAP_TOKEN=ens_$(openssl rand -hex 24) docker compose up --build
+# then open http://localhost:8080 and sign in with that token.
+services:
+  flags:
+    build:
+      context: ../../..
+      dockerfile: dotnet/src/Ensure.Flags.Server/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      ConnectionStrings__Flags: "Host=db;Database=ensure_flags;Username=ensure;Password=${POSTGRES_PASSWORD:-ensure}"
+      Ensure__Flags__Database__Provider: postgres
+      Ensure__Flags__BootstrapToken: "${ENSURE_FLAGS_BOOTSTRAP_TOKEN:?Set ENSURE_FLAGS_BOOTSTRAP_TOKEN to ens_ followed by 32+ random characters}"
+      Ensure__Flags__SeedDemo: "${ENSURE_FLAGS_SEED_DEMO:-false}"
+      # Optional sign-in through your identity provider (JWT bearer). Roles: Ensure.Access, Ensure.Flags.Editor, Ensure.Flags.Owner.
+      Auth__Oidc__Authority: "${OIDC_AUTHORITY:-}"
+      Auth__Oidc__Audience: "${OIDC_AUDIENCE:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ensure_flags
+      POSTGRES_USER: ensure
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-ensure}"
+    volumes:
+      - ensure-flags-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ensure -d ensure_flags"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  ensure-flags-db:

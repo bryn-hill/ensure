@@ -1,0 +1,70 @@
+name: Flags
+
+on:
+  pull_request:
+    paths:
+      - 'packages/core/**'
+      - 'packages/flags/**'
+      - 'packages/flags-admin/**'
+      - 'dotnet/src/Ensure.Core/**'
+      - 'dotnet/src/Ensure.Flags*/**'
+      - 'dotnet/tests/Ensure.Flags.Tests/**'
+      - 'spec/flags-evaluation/**'
+      - '.github/workflows/flags.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/core/**'
+      - 'packages/flags/**'
+      - 'packages/flags-admin/**'
+      - 'dotnet/src/Ensure.Core/**'
+      - 'dotnet/src/Ensure.Flags*/**'
+      - 'dotnet/tests/Ensure.Flags.Tests/**'
+      - 'spec/flags-evaluation/**'
+      - '.github/workflows/flags.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flags-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    name: .NET (evaluator spec, API, auth)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet test dotnet/tests/Ensure.Flags.Tests --nologo
+
+  angular:
+    name: Angular (SDK spec, admin UI)
+    runs-on: ubuntu-latest
+    env:
+      CHROME_BIN: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx ng build core
+      - run: npx ng build flags
+      - run: npx ng test flags --watch=false --browsers=ChromeHeadlessCI
+      - run: npx ng build flags-admin
+      - run: npx ng test flags-admin --watch=false --browsers=ChromeHeadlessCI
+
+  docker:
+    name: Server image
+    runs-on: ubuntu-latest
+    needs: [dotnet, angular]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f dotnet/src/Ensure.Flags.Server/Dockerfile -t ensure-flags:ci .
