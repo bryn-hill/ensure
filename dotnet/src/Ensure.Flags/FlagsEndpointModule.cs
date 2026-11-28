@@ -125,6 +125,10 @@ public sealed class FlagsEndpointModule : IEnsureEndpointModule
 
     // ------------------------------------------------------------------ Admin
 
+    /// <summary>SDK keys and access tokens are credentials: only owners create or revoke them.</summary>
+    private static async ValueTask<object?> OwnerOnly(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next) =>
+        FlagsAccess.RoleOf(ctx.HttpContext) == AccessRole.Owner ? await next(ctx) : Results.Problem("Only owners manage SDK keys.", statusCode: 403);
+
     private static void MapAdmin(RouteGroupBuilder admin)
     {
         admin.RequireEnsureAccess();
@@ -172,9 +176,9 @@ public sealed class FlagsEndpointModule : IEnsureEndpointModule
 
         p.MapGet("/sdk-keys", (string project, AdminService s, CancellationToken ct) => s.ListSdkKeysAsync(project, ct));
         p.MapPost("/environments/{env}/sdk-keys", (string project, string env, CreateSdkKeyRequest req, AdminService s, HttpContext http, CancellationToken ct) =>
-            s.CreateSdkKeyAsync(project, env, req, FlagsAccess.Actor(http), ct));
+            s.CreateSdkKeyAsync(project, env, req, FlagsAccess.Actor(http), ct)).AddEndpointFilter(OwnerOnly);
         p.MapDelete("/sdk-keys/{id:guid}", async (string project, Guid id, AdminService s, HttpContext http, CancellationToken ct) =>
-        { await s.RevokeSdkKeyAsync(project, id, FlagsAccess.Actor(http), ct); return Results.NoContent(); });
+        { await s.RevokeSdkKeyAsync(project, id, FlagsAccess.Actor(http), ct); return Results.NoContent(); }).AddEndpointFilter(OwnerOnly);
 
         p.MapGet("/audit", (string project, string? resource, string? env, long? before, int? take, AdminService s, CancellationToken ct) =>
             s.AuditAsync(project, resource, env, before, take ?? 50, ct));

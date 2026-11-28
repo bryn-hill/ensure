@@ -288,5 +288,22 @@ public class ProductionAuthTests : IDisposable
         Assert.Equal("Viewer", me["role"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task Editors_change_flags_but_only_owners_manage_sdk_keys()
+    {
+        var owner = _factory.CreateClient();
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+        var created = await owner.PostAsJsonAsync("/_ensure/flags/admin/tokens", new { name = "editor", role = "Editor" });
+        var editor = _factory.CreateClient();
+        editor.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JsonNode.Parse(await created.Content.ReadAsStringAsync())!["value"]!.GetValue<string>());
+
+        var flag = await editor.PostAsJsonAsync("/_ensure/flags/admin/projects/demo/flags", new { key = "editor.flag", name = "Editor flag", type = "boolean" });
+        Assert.Equal(HttpStatusCode.OK, flag.StatusCode);
+        var key = await editor.PostAsJsonAsync("/_ensure/flags/admin/projects/demo/environments/development/sdk-keys", new { kind = "Server", name = "x" });
+        Assert.Equal(HttpStatusCode.Forbidden, key.StatusCode);
+        var ownerKey = await owner.PostAsJsonAsync("/_ensure/flags/admin/projects/demo/environments/development/sdk-keys", new { kind = "Server", name = "x" });
+        Assert.Equal(HttpStatusCode.OK, ownerKey.StatusCode);
+    }
+
     public void Dispose() => _factory.Dispose();
 }

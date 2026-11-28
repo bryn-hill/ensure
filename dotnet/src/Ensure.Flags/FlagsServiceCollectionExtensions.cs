@@ -50,6 +50,8 @@ internal sealed class FlagsInitializer(IServiceScopeFactory scopes, IOptions<Fla
         var o = options.Value;
         if (o.CreateSchemaOnStartup) await db.Database.EnsureCreatedAsync(ct);
 
+        if (!string.IsNullOrWhiteSpace(o.BootstrapToken) && !o.BootstrapToken.StartsWith(Secrets.AccessTokenPrefix, StringComparison.Ordinal))
+            throw new InvalidOperationException($"Ensure:Flags:BootstrapToken must start with '{Secrets.AccessTokenPrefix}', e.g. {Secrets.AccessTokenPrefix}<at least 32 random characters>.");
         if (!string.IsNullOrWhiteSpace(o.BootstrapToken) && !await db.AccessTokens.AnyAsync(ct))
         {
             db.AccessTokens.Add(new AccessTokenEntity

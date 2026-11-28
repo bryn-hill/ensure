@@ -29,7 +29,7 @@ builder.Services.AddEnsure(o =>
 });
 
 // ---- Auth: admin access tokens always; OIDC (JWT bearer) when an authority is configured ----
-var authority = config["Auth:Oidc:Authority"];
+var authority = string.IsNullOrWhiteSpace(config["Auth:Oidc:Authority"]) ? null : config["Auth:Oidc:Authority"];
 var auth = builder.Services.AddAuthentication(o =>
 {
     o.DefaultScheme = "ensure";
@@ -47,7 +47,7 @@ if (authority is not null)
     auth.AddJwtBearer(o =>
     {
         o.Authority = authority;
-        o.Audience = config["Auth:Oidc:Audience"];
+        o.Audience = string.IsNullOrWhiteSpace(config["Auth:Oidc:Audience"]) ? null : config["Auth:Oidc:Audience"];
         o.TokenValidationParameters.RoleClaimType = config["Auth:Oidc:RoleClaim"] ?? "roles";
         o.MapInboundClaims = false;
     });

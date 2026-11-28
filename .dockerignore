@@ -1,0 +1,11 @@
+**/bin
+**/obj
+**/node_modules
+dist
+out-tsc
+.angular
+.git
+**/*.db
+**/*.db-shm
+**/*.db-wal
+dotnet/src/Ensure.Flags.Server/wwwroot
