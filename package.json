@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "scripts": {
     "ng": "ng",
-    "build": "ng build core",
+    "build": "ng build core && ng build bug-reporter",
     "build:core": "ng build core",
-    "test": "ng test core --watch=false",
-    "test:dotnet": "dotnet test dotnet/Ensure.sln"
+    "test": "ng test core --watch=false && ng test bug-reporter --watch=false --browsers=ChromeHeadlessCI",
+    "test:dotnet": "dotnet test dotnet/Ensure.sln",
+    "build:bug-reporter": "ng build core && ng build bug-reporter",
+    "start:bug-reporter-demo": "ng build core && ng build bug-reporter && ng serve bug-reporter-demo"
   },
   "prettier": {
     "printWidth": 100,
@@ -28,6 +30,7 @@
     "@angular/forms": "^20.3.0",
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
+    "modern-screenshot": "^4.7.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
