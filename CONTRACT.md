@@ -87,6 +87,13 @@ export const ensureInterceptor: HttpInterceptorFn;
 // records NetworkEntry in EnsureCapture, and runs ENSURE_REQUEST_DECORATORS.
 export const ENSURE_REQUEST_DECORATORS: InjectionToken<((req: HttpRequest<unknown>) => HttpRequest<unknown>)[]>; // multi
 
+// Tools feed context to each other without a package dependency (flags -> bug reporter, diagnostics).
+// Flags contributes { flags, experiments }. Throw-safe: collectEnsureContext skips failures into `_errors`.
+export type EnsureContextSections = Record<string, Record<string, unknown>>;
+export type EnsureContextContributor = () => EnsureContextSections | Promise<EnsureContextSections>;
+export const ENSURE_CONTEXT_CONTRIBUTORS: InjectionToken<EnsureContextContributor[]>; // multi
+export function collectEnsureContext(contributors): Promise<EnsureContextSections>;
+
 export class RingBuffer<T> { constructor(capacity: number); push(item: T): void; toArray(): T[]; clear(): void; size: number }
 
 @Injectable({ providedIn: 'root' }) export class EnsureCapture {

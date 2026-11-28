@@ -1,0 +1,16 @@
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/bin/Debug/net8.0/Ensure.Diagnostics.deps.json
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/bin/Debug/net8.0/Ensure.Diagnostics.dll
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/bin/Debug/net8.0/Ensure.Diagnostics.pdb
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/bin/Debug/net8.0/Ensure.Core.dll
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/bin/Debug/net8.0/Ensure.Core.pdb
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/Ensure.Diagnostics.csproj.AssemblyReference.cache
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/Ensure.Diagnostics.GeneratedMSBuildEditorConfig.editorconfig
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/Ensure.Diagnostics.AssemblyInfoInputs.cache
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/Ensure.Diagnostics.AssemblyInfo.cs
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/Ensure.Diagnostics.csproj.CoreCompileInputs.cache
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/Ensure.Diagnostics.csproj.CopyComplete
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/Ensure.Diagnostics.dll
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/refint/Ensure.Diagnostics.dll
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/Ensure.Diagnostics.pdb
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/ref/Ensure.Diagnostics.dll
+/home/user/ensure/dotnet/src/Ensure.Diagnostics/obj/Debug/net8.0/Ensure.Diagnostics.sourcelink.json

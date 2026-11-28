@@ -1,0 +1,36 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v8.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v8.0": {
+      "Ensure.Diagnostics/0.1.0": {
+        "dependencies": {
+          "Ensure.Core": "0.1.0"
+        },
+        "runtime": {
+          "Ensure.Diagnostics.dll": {}
+        }
+      },
+      "Ensure.Core/0.1.0": {
+        "runtime": {
+          "Ensure.Core.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Ensure.Diagnostics/0.1.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Ensure.Core/0.1.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}
