@@ -31,6 +31,9 @@ public sealed class FlagsOptions
     /// <summary>Create a demo project ("demo") with dev/staging/production and a few flags when the database is empty.</summary>
     public bool SeedDemoData { get; set; }
 
+    /// <summary>Optional Microsoft Graph access so the admin UI can search Entra ID users and groups by name.</summary>
+    public Services.EntraDirectoryOptions Entra { get; set; } = new();
+
     /// <summary>CORS policy name applied to the browser SDK endpoints. They accept any origin; client keys are public and no cookies are used.</summary>
     public const string SdkCorsPolicy = "Ensure.Flags.Sdk";
 }

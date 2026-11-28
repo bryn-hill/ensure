@@ -3,6 +3,7 @@ import { provideRouter, Routes, withComponentInputBinding } from '@angular/route
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'flags' },
+  { path: 'projects', loadComponent: () => import('./projects').then((m) => m.ProjectsPage) },
   { path: 'flags', loadComponent: () => import('./flags-list').then((m) => m.FlagsList) },
   { path: 'flags/:key', loadComponent: () => import('./flag-detail').then((m) => m.FlagDetailPage) },
   { path: 'segments', loadComponent: () => import('./segments').then((m) => m.SegmentsPage) },

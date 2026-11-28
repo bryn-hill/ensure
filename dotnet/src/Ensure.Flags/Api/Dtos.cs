@@ -5,9 +5,28 @@ using Ensure.Flags.Storage;
 namespace Ensure.Flags.Api;
 
 public sealed record EnvironmentDto(string Key, string Name, int SortOrder, bool RequiresComment, long Version, int ConnectedSdks);
-public sealed record ProjectDto(string Key, string Name, IReadOnlyList<EnvironmentDto> Environments);
-public sealed record CreateProjectRequest(string Key, string Name, IReadOnlyList<string>? Environments);
+public sealed record ProjectDto(string Key, string Name, IReadOnlyList<EnvironmentDto> Environments, ProjectStatsDto? Stats = null);
+public sealed record ProjectStatsDto(int Flags, int Segments, int RunningExperiments, DateTimeOffset? LastChangeAt, string? LastChangeBy);
+
+/// <summary>CopyFrom starts the new project with another project's segments and/or flag definitions (flags start off everywhere).</summary>
+public sealed record CreateProjectRequest(string Key, string Name, IReadOnlyList<string>? Environments,
+    string? CopyFrom = null, bool CopySegments = true, bool CopyFlags = false);
+public sealed record UpdateProjectRequest(string Name);
 public sealed record CreateEnvironmentRequest(string Key, string Name, bool RequiresComment = false);
+public sealed record UpdateEnvironmentRequest(string Name, bool RequiresComment);
+
+/// <summary>Copy a segment or a flag definition into another project. Segments it depends on come along.</summary>
+public sealed record CopyToProjectRequest(string Project, string? Comment);
+public sealed record CopyResultDto(IReadOnlyList<string> Segments, IReadOnlyList<string> Flags, IReadOnlyList<string> Skipped);
+
+/// <summary>advance: next ring; back: previous ring; release: everyone gets the rule's value and the ring rule is removed.</summary>
+public sealed record RingStepRequest(string Action, long? ExpectedVersion, string? Comment);
+
+// ---- Entra ID directory (optional, Microsoft Graph) ----
+
+public sealed record DirectoryStatusDto(bool Enabled, string? TenantId);
+public sealed record DirectoryEntryDto(string Id, string Kind, string DisplayName, string? Detail);
+public sealed record ResolveDirectoryRequest(IReadOnlyList<string> Ids);
 
 public sealed record VariationDto(JsonElement Value, string? Name);
 

@@ -239,6 +239,91 @@ export class FlagDetailPage {
     this.touch();
   }
 
+  // ---- ring rollouts
+
+  protected addRingRollout(): void {
+    const d = this.draft()!;
+    const on = this.flag()!.type === 'boolean' ? 0 : Math.min(1, this.flag()!.variations.length - 1);
+    const rule: Rule = { id: newId(), description: 'Ring rollout', clauses: [], serve: { variation: on }, rings: { segments: [], stage: 0 } };
+    d.rules.push(rule);
+    this.touch();
+  }
+
+  /** Same rewrite the server does on save, so the live preview is right before saving. */
+  private applyRings(r: Rule): void {
+    if (!r.rings) return;
+    r.rings.stage = Math.max(0, Math.min(r.rings.stage, r.rings.segments.length - 1));
+    r.clauses = r.rings.segments.length ? [{ attribute: 'key', op: 'inSegment', values: r.rings.segments.slice(0, r.rings.stage + 1) }] : [];
+  }
+
+  protected addRing(r: Rule, key: string): void {
+    if (!key || !r.rings || r.rings.segments.includes(key)) return;
+    r.rings.segments.push(key);
+    this.applyRings(r);
+    this.touch();
+  }
+
+  protected removeRing(r: Rule, i: number): void {
+    r.rings?.segments.splice(i, 1);
+    this.applyRings(r);
+    this.touch();
+  }
+
+  protected moveRing(r: Rule, i: number, by: number): void {
+    const segs = r.rings?.segments;
+    if (!segs || i + by < 0 || i + by >= segs.length) return;
+    [segs[i], segs[i + by]] = [segs[i + by], segs[i]];
+    this.applyRings(r);
+    this.touch();
+  }
+
+  protected segmentName(key: string): string {
+    return this.segments().find((s) => s.key === key)?.name ?? key;
+  }
+
+  protected ringComment = '';
+
+  /**
+   * One step of a ring rollout. With no unsaved edits it goes straight to the server as its own audited change;
+   * otherwise it becomes part of the pending change, so nothing is saved behind the user's back.
+   */
+  protected async ringStep(r: Rule, action: 'advance' | 'back' | 'release'): Promise<void> {
+    const plan = r.rings!;
+    const env = this.env()!;
+    if (this.dirty() || this.isNewRule(r.id)) {
+      const d = this.draft()!;
+      if (action === 'advance') plan.stage++;
+      else if (action === 'back') plan.stage--;
+      else {
+        d.fallthrough = structuredClone(r.serve);
+        d.rules.splice(d.rules.indexOf(r), 1);
+      }
+      this.applyRings(r);
+      this.touch();
+      return;
+    }
+    if (this.needsComment() && !this.ringComment.trim()) {
+      this.state.notify(`Changes in ${env.name} need a comment for the audit log.`, 'error');
+      return;
+    }
+    const next = action === 'advance' ? this.segmentName(plan.segments[plan.stage + 1]) : action === 'back' ? this.segmentName(plan.segments[plan.stage - 1]) : 'everyone';
+    if (action === 'release' && !confirm(`Release ${this.flag()!.key} to everyone in ${env.name}?`)) return;
+    this.saving.set(true);
+    try {
+      const updated = await this.api.ringStep(this.state.project()!.key, this.flag()!.key, env.key, r.id, action, this.saved()!.version, this.ringComment.trim() || null);
+      delete this.drafts[env.key];
+      this.detail.set(updated);
+      this.ringComment = '';
+      this.touch();
+      this.state.notify(action === 'back' ? `Rolled back: ${next} is now the last ring with it.` : `${this.flag()!.key} is now on for ${next} in ${env.name}.`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) this.conflict.set(true);
+      this.state.fail(e);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   protected moveRule(i: number, by: number): void {
     const rules = this.draft()!.rules;
     const j = i + by;
@@ -395,6 +480,21 @@ export class FlagDetailPage {
       this.settingsOpen = false;
       this.touch();
       this.state.notify('Flag settings saved.');
+    } catch (e) {
+      this.state.fail(e);
+    }
+  }
+
+  protected otherProjects() {
+    return this.state.projects().filter((p) => p.key !== this.state.project()?.key);
+  }
+
+  protected async copyTo(project: string): Promise<void> {
+    const target = this.state.projects().find((p) => p.key === project);
+    if (!target) return;
+    try {
+      const r = await this.api.copyFlag(this.state.project()!.key, this.flag()!.key, target.key);
+      this.state.notify(r.flags.length ? `Copied to ${target.name}, switched off. Add its rules there.` : `${target.name} already has ${this.flag()!.key}.`);
     } catch (e) {
       this.state.fail(e);
     }

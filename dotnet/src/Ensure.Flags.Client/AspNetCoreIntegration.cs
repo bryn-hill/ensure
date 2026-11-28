@@ -16,25 +16,38 @@ public interface IFlagContextFactory
 }
 
 /// <summary>
-/// Default: user key from the "sub"/NameIdentifier claim (or the Ensure session header for anonymous visitors),
-/// plus email, name and roles. Uses HttpContext.User, so the diagnostics persona switcher takes effect.
+/// Default context from the signed-in user. Works with Entra ID out of the box:
+/// <list type="bullet">
+/// <item>key: the Entra object id (<c>oid</c>), which is the same in every app of the tenant, so a user added to a segment
+/// by the admin UI matches here. Falls back to <c>sub</c>/NameIdentifier, then the Ensure session header for anonymous visitors.</item>
+/// <item>email (email, preferred_username or upn), name, roles, groups (group object ids) and tenantId.</item>
+/// </list>
+/// Uses HttpContext.User, so the diagnostics persona switcher (which swaps roles and groups) takes effect.
 /// </summary>
 public sealed class ClaimsFlagContextFactory(IOptions<FlagContextOptions> options) : IFlagContextFactory
 {
+    public const string ObjectIdClaim = "http://schemas.microsoft.com/identity/claims/objectidentifier";
+    public const string TenantIdClaim = "http://schemas.microsoft.com/identity/claims/tenantid";
+
     public EvaluationContext Create(HttpContext http)
     {
         var user = http.User;
-        var key = user.FindFirst("sub")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        string? First(params string[] types) => types.Select(t => user.FindFirst(t)?.Value).FirstOrDefault(v => !string.IsNullOrEmpty(v));
+        var key = First("oid", ObjectIdClaim, "sub", ClaimTypes.NameIdentifier)
                   ?? http.Request.Headers[EnsureHeaders.Session].FirstOrDefault() ?? "anonymous";
         var ctx = EvaluationContext.User(key);
         if (user.Identity?.IsAuthenticated == true)
         {
-            var email = user.FindFirst("email")?.Value ?? user.FindFirst(ClaimTypes.Email)?.Value;
+            var email = First("email", ClaimTypes.Email, "preferred_username", "upn", ClaimTypes.Upn);
             if (email is not null) ctx.Set("email", email);
             var name = user.Identity.Name ?? user.FindFirst("name")?.Value;
             if (name is not null) ctx.Set("name", name);
             var roles = user.FindAll(ClaimTypes.Role).Concat(user.FindAll("roles")).Select(c => c.Value).Distinct().ToArray();
             if (roles.Length > 0) ctx.Set("roles", roles);
+            var groups = options.Value.GroupClaimTypes.SelectMany(user.FindAll).Select(c => c.Value.ToLowerInvariant()).Distinct().ToArray();
+            if (groups.Length > 0) ctx.Set("groups", groups);
+            var tenant = First("tid", TenantIdClaim);
+            if (tenant is not null) ctx.Set("tenantId", tenant);
         }
         ctx.Set("anonymous", user.Identity?.IsAuthenticated != true);
         options.Value.Enrich?.Invoke(http, ctx);
@@ -46,6 +59,12 @@ public sealed class FlagContextOptions
 {
     /// <summary>Add your own attributes, e.g. (http, ctx) => ctx.Kind("org", tenantId).Set("org.plan", plan).</summary>
     public Action<HttpContext, EvaluationContext>? Enrich { get; set; }
+
+    /// <summary>
+    /// Claims holding group object ids. Entra ID sends "groups" when the app registration's token configuration includes
+    /// groups. Over 200 groups it sends none (group overage): add them yourself in <see cref="Enrich"/>, e.g. from Graph.
+    /// </summary>
+    public string[] GroupClaimTypes { get; set; } = ["groups"];
 }
 
 /// <summary>Flags for the current request, without passing a context around. Inject into controllers and services.</summary>

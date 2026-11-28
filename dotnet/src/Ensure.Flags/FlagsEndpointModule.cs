@@ -148,6 +148,19 @@ public sealed class FlagsEndpointModule : IEnsureEndpointModule
         admin.MapGet("/projects", (AdminService s, CancellationToken ct) => s.ListProjectsAsync(ct));
         admin.MapPost("/projects", (CreateProjectRequest req, AdminService s, HttpContext http, CancellationToken ct) => s.CreateProjectAsync(req, FlagsAccess.Actor(http), ct));
         admin.MapGet("/projects/{project}", (string project, AdminService s, CancellationToken ct) => s.GetProjectAsync(project, ct));
+        admin.MapPut("/projects/{project}", (string project, UpdateProjectRequest req, AdminService s, HttpContext http, CancellationToken ct) =>
+            s.UpdateProjectAsync(project, req, FlagsAccess.Actor(http), ct));
+        admin.MapPut("/projects/{project}/environments/{env}", (string project, string env, UpdateEnvironmentRequest req, AdminService s, HttpContext http, CancellationToken ct) =>
+            s.UpdateEnvironmentAsync(project, env, req, FlagsAccess.Actor(http), ct));
+
+        // Entra ID directory lookups (optional). Read-only, but they reveal people's names, so editors and owners only.
+        var dir = admin.MapGroup("/directory");
+        dir.AddEndpointFilter(async (ctx, next) =>
+            FlagsAccess.RoleOf(ctx.HttpContext) >= AccessRole.Editor ? await next(ctx) : Results.Problem("Only editors can search the directory.", statusCode: 403));
+        dir.MapGet("", (EntraDirectory d) => d.Status());
+        dir.MapGet("/users", (string? q, EntraDirectory d, CancellationToken ct) => d.SearchUsersAsync(q ?? "", ct));
+        dir.MapGet("/groups", (string? q, EntraDirectory d, CancellationToken ct) => d.SearchGroupsAsync(q ?? "", ct));
+        dir.MapPost("/resolve", (ResolveDirectoryRequest req, EntraDirectory d, CancellationToken ct) => d.ResolveAsync(req.Ids ?? [], ct));
         admin.MapPost("/projects/{project}/environments", (string project, CreateEnvironmentRequest req, AdminService s, HttpContext http, CancellationToken ct) =>
             s.CreateEnvironmentAsync(project, req, FlagsAccess.Actor(http), ct));
 
@@ -167,10 +180,16 @@ public sealed class FlagsEndpointModule : IEnsureEndpointModule
             s.UpdateFlagConfigAsync(project, flag, env, req, FlagsAccess.Actor(http), ct));
         p.MapPost("/flags/{flag}/environments/{env}/toggle", (string project, string flag, string env, ToggleRequest req, AdminService s, HttpContext http, CancellationToken ct) =>
             s.ToggleAsync(project, flag, env, req, FlagsAccess.Actor(http), ct));
+        p.MapPost("/flags/{flag}/environments/{env}/rules/{rule}/rings", (string project, string flag, string env, string rule, RingStepRequest req, AdminService s, HttpContext http, CancellationToken ct) =>
+            s.RingStepAsync(project, flag, env, rule, req, FlagsAccess.Actor(http), ct));
+        p.MapPost("/flags/{flag}/copy", (string project, string flag, CopyToProjectRequest req, AdminService s, HttpContext http, CancellationToken ct) =>
+            s.CopyFlagAsync(project, flag, req, FlagsAccess.Actor(http), ct));
 
         p.MapGet("/segments", (string project, AdminService s, CancellationToken ct) => s.ListSegmentsAsync(project, ct));
         p.MapPut("/segments", (string project, UpsertSegmentRequest req, AdminService s, HttpContext http, CancellationToken ct) =>
             s.UpsertSegmentAsync(project, req, FlagsAccess.Actor(http), ct));
+        p.MapPost("/segments/{segment}/copy", (string project, string segment, CopyToProjectRequest req, AdminService s, HttpContext http, CancellationToken ct) =>
+            s.CopySegmentAsync(project, segment, req, FlagsAccess.Actor(http), ct));
         p.MapDelete("/segments/{segment}", async (string project, string segment, AdminService s, HttpContext http, CancellationToken ct) =>
         { await s.DeleteSegmentAsync(project, segment, FlagsAccess.Actor(http), ct); return Results.NoContent(); });
 
@@ -211,5 +230,7 @@ public sealed class FlagsEndpointModule : IEnsureEndpointModule
         catch (ValidationException ex) { return Results.ValidationProblem(ex.Errors); }
         catch (NotFoundException ex) { return Results.Problem(ex.Message, statusCode: 404); }
         catch (ConflictException ex) { return Results.Problem(ex.Message, statusCode: 409); }
+        catch (DirectoryNotConfiguredException ex) { return Results.Problem(ex.Message, statusCode: 501); }
+        catch (DirectoryException ex) { return Results.Problem(ex.Message, statusCode: 502); }
     }
 }

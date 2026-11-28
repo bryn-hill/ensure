@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { JsonValue } from '@ensure/flags';
 import {
-  AccessTokenDto, AuditEventDto, CreateExperimentRequest, CreateFlagRequest, ExperimentDto, ExperimentResultsDto, FlagDetail,
+  AccessTokenDto, AuditEventDto, CopyResultDto, CreateProjectRequest, DirectoryEntry, DirectoryStatus, RingAction, CreateExperimentRequest, CreateFlagRequest, ExperimentDto, ExperimentResultsDto, FlagDetail,
   FlagSummary, Me, ProjectDto, SdkKeyDto, SdkKeyKind, SegmentDto, UpdateFlagConfigRequest, AccessRole,
 } from './models';
 import { EvaluationResult } from '@ensure/flags';
@@ -56,7 +56,20 @@ export class AdminApi {
 
   me = () => this.request<Me>('GET', '/me');
   projects = () => this.request<ProjectDto[]>('GET', '/projects');
-  createProject = (key: string, name: string) => this.request<ProjectDto>('POST', '/projects', { key, name });
+  createProject = (req: CreateProjectRequest) => this.request<ProjectDto>('POST', '/projects', req);
+  renameProject = (p: string, name: string) => this.request<ProjectDto>('PUT', `/projects/${p}`, { name });
+  updateEnvironment = (p: string, env: string, name: string, requiresComment: boolean) =>
+    this.request<ProjectDto>('PUT', `/projects/${p}/environments/${env}`, { name, requiresComment });
+  copySegment = (p: string, key: string, toProject: string) =>
+    this.request<CopyResultDto>('POST', `/projects/${p}/segments/${enc(key)}/copy`, { project: toProject });
+  copyFlag = (p: string, key: string, toProject: string) =>
+    this.request<CopyResultDto>('POST', `/projects/${p}/flags/${enc(key)}/copy`, { project: toProject });
+
+  directory = () => this.request<DirectoryStatus>('GET', '/directory');
+  searchDirectory = (kind: 'users' | 'groups', q: string) => this.request<DirectoryEntry[]>('GET', `/directory/${kind}${query({ q })}`);
+  resolveDirectory = (ids: string[]) => this.request<DirectoryEntry[]>('POST', '/directory/resolve', { ids });
+  ringStep = (p: string, f: string, env: string, ruleId: string, action: RingAction, expectedVersion: number, comment: string | null) =>
+    this.request<FlagDetail>('POST', `/projects/${p}/flags/${enc(f)}/environments/${env}/rules/${enc(ruleId)}/rings`, { action, expectedVersion, comment });
   createEnvironment = (p: string, key: string, name: string, requiresComment: boolean) =>
     this.request<ProjectDto>('POST', `/projects/${p}/environments`, { key, name, requiresComment });
 

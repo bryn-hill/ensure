@@ -20,7 +20,47 @@ public sealed class AdminService(FlagsDbContext db, ChangeHub hub, RulesetProvid
     {
         var projects = await db.Projects.AsNoTracking().OrderBy(p => p.Name).ToListAsync(ct);
         var envs = await db.Environments.AsNoTracking().ToListAsync(ct);
-        return projects.Select(p => ToDto(p, envs.Where(e => e.ProjectId == p.Id))).ToList();
+        var flags = await db.Flags.AsNoTracking().Where(f => f.ArchivedAt == null).GroupBy(f => f.ProjectId)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var segments = await db.Segments.AsNoTracking().GroupBy(s => s.ProjectId)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var running = await db.Experiments.AsNoTracking().Where(x => x.Status == ExperimentStatus.Running).GroupBy(x => x.ProjectId)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        // Max(Id) rather than Max(At): SQLite can't compare DateTimeOffset.
+        var lastIds = await db.AuditEvents.AsNoTracking().Where(a => a.ProjectKey != null).GroupBy(a => a.ProjectKey!)
+            .Select(g => g.Max(a => a.Id)).ToListAsync(ct);
+        var last = (await db.AuditEvents.AsNoTracking().Where(a => lastIds.Contains(a.Id)).ToListAsync(ct)).ToDictionary(a => a.ProjectKey!);
+        return projects.Select(p =>
+        {
+            last.TryGetValue(p.Key, out var a);
+            var stats = new ProjectStatsDto(flags.GetValueOrDefault(p.Id), segments.GetValueOrDefault(p.Id), running.GetValueOrDefault(p.Id), a?.At, a?.Actor);
+            return ToDto(p, envs.Where(e => e.ProjectId == p.Id)) with { Stats = stats };
+        }).ToList();
+    }
+
+    public async Task<ProjectDto> UpdateProjectAsync(string key, UpdateProjectRequest req, string actor, CancellationToken ct)
+    {
+        new Validator().Required("name", req.Name).ThrowIfAny();
+        var p = await Project(key, ct);
+        if (p.Name != req.Name)
+        {
+            Audit(actor, "project.renamed", "project", p.Key, p.Key, null, new { p.Name }, new { req.Name }, null);
+            p.Name = req.Name.Trim();
+            await db.SaveChangesAsync(ct);
+        }
+        return await GetProjectAsync(key, ct);
+    }
+
+    public async Task<ProjectDto> UpdateEnvironmentAsync(string projectKey, string envKey, UpdateEnvironmentRequest req, string actor, CancellationToken ct)
+    {
+        new Validator().Required("name", req.Name).ThrowIfAny();
+        var p = await Project(projectKey, ct);
+        var env = await db.Environments.FirstOrDefaultAsync(e => e.ProjectId == p.Id && e.Key == envKey, ct) ?? throw new NotFoundException("Environment");
+        Audit(actor, "environment.updated", "environment", env.Key, p.Key, env.Key, new { env.Name, env.RequiresComment }, new { req.Name, req.RequiresComment }, null);
+        env.Name = req.Name.Trim();
+        env.RequiresComment = req.RequiresComment;
+        await db.SaveChangesAsync(ct);
+        return await GetProjectAsync(projectKey, ct);
     }
 
     public async Task<ProjectDto> GetProjectAsync(string key, CancellationToken ct)
@@ -37,6 +77,8 @@ public sealed class AdminService(FlagsDbContext db, ChangeHub hub, RulesetProvid
         foreach (var e in envKeys) v.Key("environments", e);
         v.ThrowIfAny();
         if (await db.Projects.AnyAsync(p => p.Key == req.Key, ct)) throw ValidationException.One("key", "A project with this key exists.");
+        var source = string.IsNullOrWhiteSpace(req.CopyFrom) ? null
+            : await db.Projects.FirstOrDefaultAsync(p => p.Key == req.CopyFrom, ct) ?? throw ValidationException.One("copyFrom", $"Project '{req.CopyFrom}' doesn't exist.");
 
         var project = new ProjectEntity { Key = req.Key, Name = req.Name };
         db.Projects.Add(project);
@@ -49,6 +91,12 @@ public sealed class AdminService(FlagsDbContext db, ChangeHub hub, RulesetProvid
             });
         Audit(actor, "project.created", "project", project.Key, project.Key, null, null, project, null);
         await db.SaveChangesAsync(ct);
+        if (source is not null && (req.CopySegments || req.CopyFlags))
+        {
+            var segs = req.CopySegments ? await db.Segments.Where(x => x.ProjectId == source.Id).Select(x => x.Key).ToListAsync(ct) : [];
+            var flags = req.CopyFlags ? await db.Flags.Where(x => x.ProjectId == source.Id && x.ArchivedAt == null).Select(x => x.Key).ToListAsync(ct) : [];
+            await CopyIntoAsync(source, project, segs, flags, actor, $"Copied from {source.Name}", ct);
+        }
         return await GetProjectAsync(project.Key, ct);
     }
 
@@ -176,7 +224,8 @@ public sealed class AdminService(FlagsDbContext db, ChangeHub hub, RulesetProvid
         await SaveAndPublish(envs, ct);
     }
 
-    public async Task<FlagDetailDto> UpdateFlagConfigAsync(string projectKey, string flagKey, string envKey, UpdateFlagConfigRequest req, string actor, CancellationToken ct)
+    public async Task<FlagDetailDto> UpdateFlagConfigAsync(string projectKey, string flagKey, string envKey, UpdateFlagConfigRequest req, string actor, CancellationToken ct,
+        string auditAction = "flag.config.updated")
     {
         var p = await Project(projectKey, ct);
         var flag = await Flag(p.Id, flagKey, ct);
@@ -195,6 +244,7 @@ public sealed class AdminService(FlagsDbContext db, ChangeHub hub, RulesetProvid
         var segmentKeys = (await db.Segments.Where(s => s.ProjectId == p.Id).Select(s => s.Key).ToListAsync(ct)).ToHashSet();
         var flagKeys = (await db.Flags.Where(f => f.ProjectId == p.Id && f.ArchivedAt == null).Select(f => f.Key).ToListAsync(ct)).ToHashSet();
         var v = new Validator();
+        Validator.Rings(v, rules, segmentKeys);
         Validator.Config(v, variations.Count, req.OffVariation, req.Targets ?? [], rules, req.Fallthrough, req.Prerequisites ?? [], segmentKeys, flagKeys, flagKey);
         v.ThrowIfAny();
         await EnsureNoPrerequisiteCycle(p.Id, env.Id, flagKey, req.Prerequisites ?? [], ct);
@@ -210,7 +260,7 @@ public sealed class AdminService(FlagsDbContext db, ChangeHub hub, RulesetProvid
         config.UpdatedAt = DateTimeOffset.UtcNow;
         config.UpdatedBy = actor;
         env.Version++;
-        Audit(actor, "flag.config.updated", "flag", flag.Key, p.Key, env.Key, before, SnapshotOf(config), req.Comment);
+        Audit(actor, auditAction, "flag", flag.Key, p.Key, env.Key, before, SnapshotOf(config), req.Comment);
         await SaveAndPublish([env], ct);
         return await GetFlagAsync(projectKey, flagKey, ct);
     }
@@ -255,6 +305,122 @@ public sealed class AdminService(FlagsDbContext db, ChangeHub hub, RulesetProvid
         Audit(actor, "flag.killed", "flag", flag.Key, p.Key, null, null, new { environments = changed.Select(e => e.Key) }, comment);
         await SaveAndPublish(changed, ct);
         return await GetFlagAsync(projectKey, flagKey, ct);
+    }
+
+    // ---------------- Copy between projects ----------------
+
+    public async Task<CopyResultDto> CopySegmentAsync(string projectKey, string segmentKey, CopyToProjectRequest req, string actor, CancellationToken ct)
+    {
+        var (src, dst) = await CopyProjects(projectKey, req, ct);
+        if (!await db.Segments.AnyAsync(x => x.ProjectId == src.Id && x.Key == segmentKey, ct)) throw new NotFoundException("Segment");
+        return await CopyIntoAsync(src, dst, [segmentKey], [], actor, req.Comment, ct);
+    }
+
+    public async Task<CopyResultDto> CopyFlagAsync(string projectKey, string flagKey, CopyToProjectRequest req, string actor, CancellationToken ct)
+    {
+        var (src, dst) = await CopyProjects(projectKey, req, ct);
+        await Flag(src.Id, flagKey, ct);
+        return await CopyIntoAsync(src, dst, [], [flagKey], actor, req.Comment, ct);
+    }
+
+    private async Task<(ProjectEntity, ProjectEntity)> CopyProjects(string projectKey, CopyToProjectRequest req, CancellationToken ct)
+    {
+        var src = await Project(projectKey, ct);
+        if (string.IsNullOrWhiteSpace(req.Project) || req.Project == projectKey) throw ValidationException.One("project", "Pick another project.");
+        var dst = await db.Projects.FirstOrDefaultAsync(p => p.Key == req.Project, ct) ?? throw ValidationException.One("project", $"Project '{req.Project}' doesn't exist.");
+        return (src, dst);
+    }
+
+    /// <summary>
+    /// Copies segments (plus segments they reference) and flag definitions into another project. Keys that already exist
+    /// there are skipped, never overwritten. Flags arrive off in every environment, with no rules: targeting differs per project.
+    /// </summary>
+    private async Task<CopyResultDto> CopyIntoAsync(ProjectEntity src, ProjectEntity dst, IReadOnlyList<string> segmentKeys, IReadOnlyList<string> flagKeys,
+        string actor, string? comment, CancellationToken ct)
+    {
+        var srcSegments = await db.Segments.AsNoTracking().Where(x => x.ProjectId == src.Id).ToDictionaryAsync(x => x.Key, ct);
+        var existingSegments = (await db.Segments.Where(x => x.ProjectId == dst.Id).Select(x => x.Key).ToListAsync(ct)).ToHashSet();
+        var existingFlags = (await db.Flags.Where(x => x.ProjectId == dst.Id).Select(x => x.Key).ToListAsync(ct)).ToHashSet();
+        var copiedSegments = new List<string>();
+        var copiedFlags = new List<string>();
+        var skipped = new List<string>();
+
+        var queue = new Queue<string>(segmentKeys);
+        var seen = new HashSet<string>();
+        while (queue.Count > 0)
+        {
+            var key = queue.Dequeue();
+            if (!seen.Add(key) || !srcSegments.TryGetValue(key, out var s)) continue;
+            foreach (var r in Mapping.Read<List<SegmentRule>>(s.RulesJson))
+                foreach (var cl in r.Clauses.Where(c => c.Op == Ops.InSegment))
+                    foreach (var v in cl.Values) if (v.ValueKind == JsonValueKind.String) queue.Enqueue(v.GetString()!);
+            if (existingSegments.Contains(key)) { skipped.Add("segment:" + key); continue; }
+            var copy = new SegmentEntity
+            {
+                ProjectId = dst.Id, Key = s.Key, Name = s.Name, Description = s.Description, ContextKind = s.ContextKind,
+                IncludedJson = s.IncludedJson, ExcludedJson = s.ExcludedJson, RulesJson = s.RulesJson, UpdatedAt = DateTimeOffset.UtcNow
+            };
+            db.Segments.Add(copy);
+            copiedSegments.Add(key);
+            Audit(actor, "segment.created", "segment", key, dst.Key, null, null, ToDto(copy, new Dictionary<string, List<string>>()), comment ?? $"Copied from {src.Name}");
+        }
+
+        foreach (var key in flagKeys.Distinct())
+        {
+            if (existingFlags.Contains(key)) { skipped.Add("flag:" + key); continue; }
+            var f = await db.Flags.AsNoTracking().FirstAsync(x => x.ProjectId == src.Id && x.Key == key, ct);
+            db.Flags.Add(new FlagEntity
+            {
+                ProjectId = dst.Id, Key = f.Key, Name = f.Name, Description = f.Description, Type = f.Type, VariationsJson = f.VariationsJson,
+                VariationNamesJson = f.VariationNamesJson, TagsJson = f.TagsJson, Owner = f.Owner, Temporary = f.Temporary, ClientSideAvailable = f.ClientSideAvailable
+            });
+            copiedFlags.Add(key);
+            Audit(actor, "flag.created", "flag", key, dst.Key, null, null, new { f.Key, f.Name, f.Type, copiedFrom = src.Key }, comment ?? $"Copied from {src.Name}");
+        }
+
+        var envs = copiedSegments.Count + copiedFlags.Count > 0 ? await BumpAll(dst.Id, ct) : [];
+        await SaveAndPublish(envs, ct);
+        return new CopyResultDto(copiedSegments, copiedFlags, skipped);
+    }
+
+    // ---------------- Ring rollouts ----------------
+
+    /// <summary>Moves a ring rollout one step: to the next ring, back one ring, or out to everyone.</summary>
+    public async Task<FlagDetailDto> RingStepAsync(string projectKey, string flagKey, string envKey, string ruleId, RingStepRequest req, string actor, CancellationToken ct)
+    {
+        var p = await Project(projectKey, ct);
+        var flag = await Flag(p.Id, flagKey, ct);
+        var env = await db.Environments.AsNoTracking().FirstOrDefaultAsync(e => e.ProjectId == p.Id && e.Key == envKey, ct) ?? throw new NotFoundException("Environment");
+        var entity = await db.FlagConfigs.AsNoTracking().FirstOrDefaultAsync(x => x.FlagId == flag.Id && x.EnvironmentId == env.Id, ct);
+        var current = Mapping.ToFlagConfig(flag, entity);
+        var rule = current.Rules.FirstOrDefault(r => r.Id == ruleId) ?? throw new NotFoundException("Rule");
+        if (rule.Rings is not { } plan) throw ValidationException.One("rings", "This rule isn't a ring rollout.");
+        var rules = current.Rules;
+        var fallthrough = current.Fallthrough;
+        string action;
+        switch (req.Action)
+        {
+            case "advance":
+                if (plan.Stage >= plan.Segments.Count - 1) throw ValidationException.One("action", "Every ring has it already. Release it to everyone instead.");
+                plan.Stage++;
+                action = "flag.ring.advanced";
+                break;
+            case "back":
+                if (plan.Stage <= 0) throw ValidationException.One("action", "This is the first ring. Turn the flag off or remove the rule to go further back.");
+                plan.Stage--;
+                action = "flag.ring.rolled_back";
+                break;
+            case "release":
+                fallthrough = rule.Serve;
+                rules = rules.Where(r => r.Id != ruleId).ToList();
+                action = "flag.ring.released";
+                break;
+            default:
+                throw ValidationException.One("action", "Use advance, back or release.");
+        }
+        return await UpdateFlagConfigAsync(projectKey, flagKey, envKey, new UpdateFlagConfigRequest(
+            current.Enabled, current.OffVariation, current.Targets, rules, fallthrough, current.Prerequisites,
+            req.ExpectedVersion ?? current.Version, req.Comment), actor, ct, action);
     }
 
     // ---------------- Segments ----------------
@@ -515,8 +681,12 @@ public sealed class AdminService(FlagsDbContext db, ChangeHub hub, RulesetProvid
         }
         foreach (var c in configs)
             foreach (var r in Mapping.Read<List<Rule>>(c.RulesJson))
+            {
                 foreach (var cl in r.Clauses.Where(x => x.Op == Ops.InSegment))
                     foreach (var v in cl.Values) if (v.ValueKind == JsonValueKind.String) Use(v.GetString()!, flags[c.FlagId]);
+                // Rings that haven't been reached yet aren't in the clauses, but deleting them would break the plan.
+                foreach (var seg in r.Rings?.Segments ?? []) Use(seg, flags[c.FlagId]);
+            }
         foreach (var s in segments)
             foreach (var r in Mapping.Read<List<SegmentRule>>(s.RulesJson))
                 foreach (var cl in r.Clauses.Where(x => x.Op == Ops.InSegment))

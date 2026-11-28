@@ -39,6 +39,31 @@ internal static class DemoData
                 new Serve { Variation = env == "production" ? 1 : 0 }, [], flag.Configs[env].Version, "Demo setup"), actor, ct);
         }
 
+        // Entra ID groups as rings: core stakeholders first, then management, then recruiters, then everyone.
+        // The group ids are placeholders; pick real groups in the admin UI once Graph lookup is configured.
+        var rings = new (string Key, string Name, string Group)[]
+        {
+            ("core-stakeholders", "Core stakeholders", "0b7c1a52-3f1e-4c55-9d2a-6c1f3e9a1001"),
+            ("management", "Management", "0b7c1a52-3f1e-4c55-9d2a-6c1f3e9a1002"),
+            ("recruiters", "Recruiters", "0b7c1a52-3f1e-4c55-9d2a-6c1f3e9a1003"),
+        };
+        foreach (var r in rings)
+            await admin.UpsertSegmentAsync("demo", new UpsertSegmentRequest(r.Key, r.Name, $"Members of the Entra ID group {r.Name}", "user", [], [],
+                [new SegmentRule { Clauses = [new Clause { Attribute = "groups", Op = Ops.In, Values = [J(r.Group)] }] }], null, null), actor, ct);
+        await admin.CreateFlagAsync("demo", new CreateFlagRequest("orders.bulk-edit", "Bulk edit orders", "Edit many orders at once, rolled out ring by ring.",
+            FlagTypes.Boolean, null, ["orders"], "Bryn"), actor, ct);
+        foreach (var env in new[] { "development", "staging", "production" })
+        {
+            var flag = await admin.GetFlagAsync("demo", "orders.bulk-edit", ct);
+            var rule = new Rule
+            {
+                Id = "rings", Description = "Ring rollout", Serve = new Serve { Variation = 0 },
+                Rings = new RingPlan { Segments = rings.Select(r => r.Key).ToList(), Stage = env == "production" ? 0 : 1 }
+            };
+            await admin.UpdateFlagConfigAsync("demo", "orders.bulk-edit", env, new UpdateFlagConfigRequest(
+                true, 1, [], [rule], new Serve { Variation = 1 }, [], flag.Configs[env].Version, "Demo setup"), actor, ct);
+        }
+
         await admin.CreateFlagAsync("demo", new CreateFlagRequest("search.semantic-results", "Semantic search results", "Embedding-based ranking for search.",
             FlagTypes.String, [new VariationDto(J("control"), "Control"), new VariationDto(J("semantic"), "Semantic")], ["search"], "Bryn"), actor, ct);
         await admin.CreateFlagAsync("demo", new CreateFlagRequest("home.upsell-banner", "Upsell banner", null, FlagTypes.Boolean, null, ["home"], "Bryn", Temporary: false), actor, ct);
@@ -50,5 +75,9 @@ internal static class DemoData
             await admin.CreateSdkKeyAsync("demo", env, new CreateSdkKeyRequest(SdkKeyKind.Server, "Demo server key"), actor, ct);
             await admin.CreateSdkKeyAsync("demo", env, new CreateSdkKeyRequest(SdkKeyKind.Client, "Demo browser key"), actor, ct);
         }
+
+        // A second project that reuses the same groups, to show several apps managed side by side.
+        await admin.CreateProjectAsync(new CreateProjectRequest("back-office", "Back office", ["development", "production"], CopyFrom: "demo", CopySegments: true), actor, ct);
+        await admin.CreateFlagAsync("back-office", new CreateFlagRequest("reports.new-dashboard", "New reports dashboard", null, FlagTypes.Boolean, null, ["reports"], "Bryn"), actor, ct);
     }
 }

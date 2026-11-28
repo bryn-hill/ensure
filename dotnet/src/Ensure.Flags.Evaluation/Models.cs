@@ -41,6 +41,19 @@ public sealed class Rule
     public string? Description { get; set; }
     public List<Clause> Clauses { get; set; } = new();
     public Serve Serve { get; set; } = new();
+    /// <summary>
+    /// Optional staged ("ring") rollout to groups of people, e.g. core stakeholders → management → recruiters.
+    /// The flags service rewrites <see cref="Clauses"/> from it on every save; evaluators ignore it.
+    /// </summary>
+    public RingPlan? Rings { get; set; }
+}
+
+/// <summary>Ordered segments; the rule matches anyone in rings 0 to <see cref="Stage"/>.</summary>
+public sealed class RingPlan
+{
+    public List<string> Segments { get; set; } = new();
+    /// <summary>0-based index of the last ring that has the rule's value.</summary>
+    public int Stage { get; set; }
 }
 
 public sealed class Clause
