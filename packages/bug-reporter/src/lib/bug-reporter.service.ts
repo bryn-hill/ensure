@@ -1,7 +1,7 @@
 import { HttpBackend, HttpClient, HttpHeaders } from '@angular/common/http';
 import { ApplicationRef, ComponentRef, EnvironmentInjector, Injectable, createComponent, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { ENSURE_CONFIG, EnsureCapture, EnsureRedactor, EnsureTrace } from '@ensure/core';
+import { ENSURE_CONFIG, ENSURE_CONTEXT_CONTRIBUTORS, EnsureCapture, EnsureRedactor, EnsureTrace, collectEnsureContext } from '@ensure/core';
 import { firstValueFrom } from 'rxjs';
 import { Shape, renderAll } from './annotate/shapes';
 import { ATTR, BUG_REPORTER_OPTIONS, BUG_REPORT_CONTEXT, BugReporterOptions, TextMode } from './options';
@@ -27,6 +27,7 @@ export class BugReporter {
   private readonly trace = inject(EnsureTrace, { optional: true });
   private readonly router = inject(Router, { optional: true });
   private readonly contributors = inject(BUG_REPORT_CONTEXT, { optional: true }) ?? [];
+  private readonly sharedContributors = inject(ENSURE_CONTEXT_CONTRIBUTORS, { optional: true }) ?? [];
   // Bypass interceptors so our own upload is not recorded in the network log.
   private readonly http = new HttpClient(inject(HttpBackend));
   private readonly appRef = inject(ApplicationRef);
@@ -104,7 +105,10 @@ export class BugReporter {
     const snap = this.capture.snapshot();
     let flags: Record<string, unknown> | undefined;
     let context: Record<string, unknown> | undefined;
-    for (const fn of this.contributors) {
+    // Shared core contributors (e.g. withFlags()) first, then bug-reporter-specific ones.
+    const shared = await collectEnsureContext(this.sharedContributors).catch(() => ({} as Record<string, Record<string, unknown>>));
+    const all = [() => shared, ...this.contributors];
+    for (const fn of all) {
       try {
         const c = await fn();
         if (!c) continue;

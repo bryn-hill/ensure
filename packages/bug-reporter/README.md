@@ -54,6 +54,8 @@ Scrambling swaps each letter for a random letter of the same case and each digit
 
 ## Adding context from other tools
 
+Tools register `ENSURE_CONTEXT_CONTRIBUTORS` from `@ensure/core` (`withFlags()` adds active flags and experiments); every section ends up on the report. For bug-report-only context, use `BUG_REPORT_CONTEXT`:
+
 ```ts
 { provide: BUG_REPORT_CONTEXT, multi: true, useFactory: () => {
     const flags = inject(FlagService);
