@@ -1,0 +1,3 @@
+﻿<Project>
+  <Import Project="../build/Ensure.Sample.Api.props" />
+</Project>

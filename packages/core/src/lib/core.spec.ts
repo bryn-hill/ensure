@@ -4,6 +4,7 @@ import { ErrorHandler, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { EnsureCapture } from './capture';
 import { ENSURE_REQUEST_DECORATORS } from './config';
+import { collectEnsureContext } from './context';
 import { ensureInterceptor, parseServerTiming, shouldTrace } from './interceptor';
 import { provideEnsure } from './provide';
 import { EnsureRedactor, MASK } from './redactor';
@@ -204,5 +205,19 @@ describe('EnsureCapture', () => {
     const snap = capture.snapshot();
     expect(snap.environment.appName).toBe('Test');
     expect(snap.console.at(-1)!.message).toBe('careful');
+  });
+});
+
+describe('collectEnsureContext', () => {
+  it('merges sections from sync and async contributors and reports failures', async () => {
+    const ctx = await collectEnsureContext([
+      () => ({ flags: { checkout: true } }),
+      async () => ({ flags: { search: 'v2' }, experiments: { pricing: 'B' } }),
+      () => { throw new Error('boom'); },
+    ]);
+    expect(ctx['flags']).toEqual({ checkout: true, search: 'v2' });
+    expect(ctx['experiments']).toEqual({ pricing: 'B' });
+    expect(ctx['_errors']).toEqual({ 'contributor 2': 'boom' });
+    expect(await collectEnsureContext(null)).toEqual({});
   });
 });
