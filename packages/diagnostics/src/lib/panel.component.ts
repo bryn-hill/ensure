@@ -12,7 +12,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { ENSURE_CONFIG, EnsureCapture, NetworkEntry, UserAction } from '@ensure/core';
+import { ENSURE_CONFIG, ENSURE_CONTEXT_CONTRIBUTORS, EnsureCapture, EnsureContextSections, NetworkEntry, UserAction, collectEnsureContext } from '@ensure/core';
 import {
   CheckResult,
   DiagnosticsApi,
@@ -435,6 +435,12 @@ const MAX_SERVER_LOGS = 2000;
               <div class="check"><span [class]="healthClass(e.status)">● {{ e.name }}</span> <span class="sub">{{ e.status }} · {{ fmt(e.durationMs) }} {{ e.error ?? e.description ?? '' }}</span></div>
             }
           } @else { <p class="empty">Loading…</p> }
+          @for (section of appContext(); track section[0]) {
+            <div class="section-title">{{ section[0].toUpperCase() }}</div>
+            <dl class="kv">
+              @for (kv of section[1]; track kv[0]) { <dt>{{ kv[0] }}</dt><dd class="mono">{{ kv[1] }}</dd> }
+            </dl>
+          }
         </div>
         <div class="stack">
           <div class="section-title">SERVER</div>
@@ -479,6 +485,9 @@ export class EnsureDiagnosticsPanel {
   protected readonly details = signal<Record<string, TraceDetail>>({});
   protected readonly serverLogs = signal<ServerLog[]>([]);
   protected readonly serverInfo = signal<ServerInfo | null>(null);
+  private readonly contributors = inject(ENSURE_CONTEXT_CONTRIBUTORS, { optional: true });
+  /** Sections from ENSURE_CONTEXT_CONTRIBUTORS (flags, experiments, ...), shown on the Env tab. */
+  protected readonly appContext = signal<[string, [string, string][]][]>([]);
   protected readonly health = signal<HealthReport | null>(null);
   protected readonly identityReport = signal<IdentityReport | null>(null);
   protected readonly identityError = signal<string | null>(null);
@@ -803,6 +812,9 @@ export class EnsureDiagnosticsPanel {
   }
 
   private loadEnv(): void {
+    if (this.contributors?.length) {
+      collectEnsureContext(this.contributors).then((ctx) => this.appContext.set(toContextRows(ctx)));
+    }
     this.api.info().subscribe({ next: (i) => this.serverInfo.set(i), error: () => undefined });
     this.api.health().subscribe({ next: (h) => this.health.set(h), error: () => undefined });
   }
@@ -895,4 +907,9 @@ function saveHeight(h: number): void {
   } catch {
     // Storage blocked; the height resets next time.
   }
+}
+
+function toContextRows(ctx: EnsureContextSections): [string, [string, string][]][] {
+  const text = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v) ?? String(v));
+  return Object.entries(ctx).map(([name, section]) => [name, Object.entries(section).map(([k, v]) => [k, text(v)] as [string, string])]);
 }

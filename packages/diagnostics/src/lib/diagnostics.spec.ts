@@ -2,7 +2,7 @@ import { HttpClient, HttpRequest, provideHttpClient, withInterceptors } from '@a
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { EnsureCapture, NetworkEntry, UserAction, ensureInterceptor, provideEnsure } from '@ensure/core';
+import { ENSURE_CONTEXT_CONTRIBUTORS, EnsureCapture, NetworkEntry, UserAction, ensureInterceptor, provideEnsure } from '@ensure/core';
 import { TraceDetail } from './api';
 import { matchesHotkey } from './diagnostics-host';
 import { EnsureIdentity } from './identity';
@@ -12,7 +12,7 @@ import { buildWaterfall, formatMs } from './waterfall';
 
 const BASE = '/_ensure/diagnostics';
 
-function setup() {
+function setup(extra: unknown[] = []) {
   sessionStorage.removeItem('ensure-persona');
   TestBed.configureTestingModule({
     providers: [
@@ -20,6 +20,7 @@ function setup() {
       provideHttpClient(withInterceptors([ensureInterceptor])),
       provideHttpClientTesting(),
       provideEnsure({ appName: 'Spec app', environment: 'Test' }, withDiagnostics({ enabled: false, pollMs: 60_000 })),
+      ...(extra as never[]),
     ],
   });
   return { backend: TestBed.inject(HttpTestingController), http: TestBed.inject(HttpClient) };
@@ -108,8 +109,8 @@ describe('EnsureIdentity', () => {
 });
 
 describe('EnsureDiagnosticsPanel', () => {
-  async function render() {
-    const ctx = setup();
+  async function render(extra: unknown[] = []) {
+    const ctx = setup(extra);
     const fixture = TestBed.createComponent(EnsureDiagnosticsPanel);
     fixture.componentInstance.open.set(true);
     await fixture.whenStable();
@@ -184,6 +185,20 @@ describe('EnsureDiagnosticsPanel', () => {
     await fixture.whenStable();
     expect(root.textContent).toContain('Errors (1)');
     expect(root.textContent).toContain('Cannot read properties of undefined');
+    fixture.destroy();
+  });
+
+  it('shows context from other tools on the Env tab', async () => {
+    const { fixture, root } = await render([
+      { provide: ENSURE_CONTEXT_CONTRIBUTORS, multi: true, useValue: async () => ({ flags: { 'new-checkout': true }, experiments: { pricing: 'B' } }) },
+    ]);
+    fixture.componentInstance.tab.set('env');
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    expect(root.textContent).toContain('FLAGS');
+    expect(root.textContent).toContain('new-checkout');
+    expect(root.textContent).toContain('EXPERIMENTS');
     fixture.destroy();
   });
 });

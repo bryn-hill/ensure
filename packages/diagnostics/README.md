@@ -47,7 +47,7 @@ Open the panel with **Ctrl Shift D** or the Ensure pill in the corner (dev mode)
 | Errors | Angular errors, unhandled rejections, failed requests and server exceptions. |
 | Identity | Real and effective Entra ID claims, persona switcher, and a check of which policies and roles the current persona passes. |
 | Flags | Shown when a flag adapter is provided: `{ provide: ENSURE_DIAGNOSTICS_FLAGS, useExisting: EnsureFlags }`. |
-| Env | Browser environment, server runtime (GC, thread pool, uptime), health checks, and configuration with secrets masked. |
+| Env | Browser environment, server runtime (GC, thread pool, uptime), health checks, and configuration with secrets masked. Also lists context other tools contribute through `ENSURE_CONTEXT_CONTRIBUTORS`, such as current flags and experiments. |
 
 ![N+1 hint](../../docs/diagnostics/n-plus-one.png)
 
