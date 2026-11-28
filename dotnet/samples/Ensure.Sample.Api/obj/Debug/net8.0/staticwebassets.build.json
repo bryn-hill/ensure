@@ -1,0 +1,11 @@
+{
+  "Version": 1,
+  "Hash": "Srr9wGqulgwhBl2yxeTT1kDynCClsam1rrE1dn+38oI=",
+  "Source": "Ensure.Sample.Api",
+  "BasePath": "_content/Ensure.Sample.Api",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [],
+  "Assets": []
+}
