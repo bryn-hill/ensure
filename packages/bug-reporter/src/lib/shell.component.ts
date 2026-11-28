@@ -39,6 +39,9 @@ export class BugReporterShell {
     { id: 'pin', label: 'Numbered pin (N)' },
   ];
 
+  protected readonly allowScreenshot = this.options.allowScreenshot !== false;
+  /** Whether a screenshot goes with the report. The reporter can switch it off in the dialog. */
+  protected readonly includeScreenshot = signal(this.allowScreenshot && this.options.screenshot !== false);
   protected readonly screenshot = signal<Screenshot | null>(null);
   protected readonly shapes = signal<Shape[]>([]);
   private readonly redoStack = signal<Shape[][]>([]);
@@ -64,7 +67,7 @@ export class BugReporterShell {
       untracked(() => {
         this.reset();
         this.counts.set(this.reporter.summary());
-        void this.recapture();
+        if (this.includeScreenshot()) void this.recapture();
       });
     });
   }
@@ -82,6 +85,14 @@ export class BugReporterShell {
       this.error.set('Could not take a screenshot. You can still send the report without one.');
       console.warn('[ensure] screenshot failed', e);
     }
+  }
+
+  protected toggleScreenshot(on: boolean) {
+    if (!this.allowScreenshot) return;
+    this.includeScreenshot.set(on);
+    // Capture lazily: only when the reporter turns it on and we have nothing yet.
+    if (on && !this.screenshot() && !this.reporter.busy()) void this.recapture();
+    if (!on) this.error.set(null);
   }
 
   protected setMode(m: TextMode) {
@@ -128,7 +139,10 @@ export class BugReporterShell {
     try {
       const res = await this.reporter.submit({
         title: this.title, description: this.description, kind: this.kind,
-        shapes: this.shapes(), screenshot: this.screenshot(), attachments: this.files(),
+        // Annotations (and pin notes) belong to the screenshot, so they are dropped with it.
+        shapes: this.includeScreenshot() ? this.shapes() : [],
+        screenshot: this.includeScreenshot() ? this.screenshot() : null,
+        attachments: this.files(),
       });
       this.sentId.set(res.id);
       this.phase.set('sent');
@@ -146,6 +160,7 @@ export class BugReporterShell {
     this.shapes.set([]); this.history.set([]); this.redoStack.set([]); this.files.set([]);
     this.phase.set('edit'); this.error.set(null); this.sentId.set(null); this.screenshot.set(null);
     this.mode.set(this.options.textMode ?? 'scramble-all');
+    this.includeScreenshot.set(this.allowScreenshot && this.options.screenshot !== false);
   }
 
   protected onKey(ev: KeyboardEvent) {
@@ -155,6 +170,7 @@ export class BugReporterShell {
       return;
     }
     if (ev.key === 'Escape') { this.close(); return; }
+    if (!this.includeScreenshot()) return;
     const path = ev.composedPath();
     if (path.some(n => n instanceof HTMLElement && (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA'))) return;
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? this.redo() : this.undo(); return; }
