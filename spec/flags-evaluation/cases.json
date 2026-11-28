@@ -1,0 +1,141 @@
+{
+  "description": "Shared evaluation spec. Both the C# evaluator (dotnet/src/Ensure.Flags.Evaluation) and the TypeScript evaluator (packages/flags) must pass every case.",
+  "murmur3": [
+    { "input": "", "expected": 0 },
+    { "input": "hello", "expected": 613153351 },
+    { "input": "The quick brown fox jumps over the lazy dog", "expected": 776992547 },
+    { "input": "a", "expected": 1009084850 },
+    { "input": "abcd", "expected": 1139631978 }
+  ],
+  "buckets": "buckets.json",
+  "suites": [
+    {
+      "name": "basics",
+      "ruleset": {
+        "version": 1,
+        "environment": "test",
+        "flags": {
+          "off-flag": { "key": "off-flag", "enabled": false, "variations": [true, false], "offVariation": 1, "fallthrough": { "variation": 0 } },
+          "on-flag": { "key": "on-flag", "enabled": true, "variations": [true, false], "offVariation": 1, "fallthrough": { "variation": 0 } },
+          "multi": { "key": "multi", "enabled": true, "variations": ["red", "green", "blue"], "offVariation": 0, "fallthrough": { "variation": 2 } },
+          "json": { "key": "json", "enabled": true, "variations": [{ "limit": 10 }, { "limit": 50 }], "offVariation": 0, "fallthrough": { "variation": 1 } },
+          "bad-variation": { "key": "bad-variation", "enabled": true, "variations": [true, false], "offVariation": 1, "fallthrough": { "variation": 7 } }
+        },
+        "segments": {}
+      },
+      "cases": [
+        { "name": "off serves off variation", "flag": "off-flag", "context": { "user": { "key": "u1" } }, "expect": { "variation": 1, "value": false, "reason": "Off" } },
+        { "name": "on serves fallthrough", "flag": "on-flag", "context": { "user": { "key": "u1" } }, "expect": { "variation": 0, "value": true, "reason": "Fallthrough" } },
+        { "name": "multivariate string", "flag": "multi", "context": { "user": { "key": "u1" } }, "expect": { "variation": 2, "value": "blue", "reason": "Fallthrough" } },
+        { "name": "json value", "flag": "json", "context": {}, "expect": { "variation": 1, "value": { "limit": 50 }, "reason": "Fallthrough" } },
+        { "name": "unknown flag", "flag": "nope", "context": {}, "expect": { "variation": null, "reason": "FlagNotFound" } },
+        { "name": "out of range variation is an error", "flag": "bad-variation", "context": {}, "expect": { "variation": null, "reason": "Error" } }
+      ]
+    },
+    {
+      "name": "targets and rules",
+      "ruleset": {
+        "version": 1,
+        "environment": "test",
+        "flags": {
+          "checkout": {
+            "key": "checkout", "enabled": true, "variations": [true, false], "offVariation": 1,
+            "targets": [ { "contextKind": "user", "variation": 0, "values": ["qa-01", "qa-02"] }, { "contextKind": "org", "variation": 1, "values": ["blocked-org"] } ],
+            "rules": [
+              { "id": "r-beta", "clauses": [ { "attribute": "user.key", "op": "inSegment", "values": ["beta"] } ], "serve": { "variation": 0 } },
+              { "id": "r-uk", "clauses": [ { "attribute": "country", "op": "in", "values": ["GB", "IE"] }, { "attribute": "appVersion", "op": "semVerGreaterThan", "values": ["4.1.9"] } ], "serve": { "variation": 0 } },
+              { "id": "r-not-free", "clauses": [ { "attribute": "org.plan", "op": "in", "values": ["free"], "negate": true } ], "serve": { "variation": 0 } }
+            ],
+            "fallthrough": { "variation": 1 }
+          }
+        },
+        "segments": {
+          "beta": { "key": "beta", "contextKind": "user", "included": ["beta-1"], "excluded": ["beta-banned"], "rules": [ { "clauses": [ { "attribute": "email", "op": "endsWith", "values": ["@beta.example"] } ] } ] }
+        }
+      },
+      "cases": [
+        { "name": "user target", "flag": "checkout", "context": { "user": { "key": "qa-01" } }, "expect": { "variation": 0, "reason": "TargetMatch" } },
+        { "name": "org target", "flag": "checkout", "context": { "user": { "key": "x" }, "org": { "key": "blocked-org", "plan": "pro" } }, "expect": { "variation": 1, "reason": "TargetMatch" } },
+        { "name": "segment include", "flag": "checkout", "context": { "user": { "key": "beta-1" } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 0 } },
+        { "name": "segment rule", "flag": "checkout", "context": { "user": { "key": "z", "email": "z@beta.example" } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 0 } },
+        { "name": "segment exclude wins", "flag": "checkout", "context": { "user": { "key": "beta-banned", "email": "b@beta.example" } }, "expect": { "variation": 1, "reason": "Fallthrough" } },
+        { "name": "two clauses both match", "flag": "checkout", "context": { "user": { "key": "u", "country": "GB", "appVersion": "4.2.0" } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 1 } },
+        { "name": "semver too low", "flag": "checkout", "context": { "user": { "key": "u", "country": "GB", "appVersion": "4.1.9" } }, "expect": { "variation": 1, "reason": "Fallthrough" } },
+        { "name": "negated clause matches other plan", "flag": "checkout", "context": { "user": { "key": "u" }, "org": { "key": "o", "plan": "pro" } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 2 } },
+        { "name": "negated clause with missing attribute does not match", "flag": "checkout", "context": { "user": { "key": "u" } }, "expect": { "variation": 1, "reason": "Fallthrough" } }
+      ]
+    },
+    {
+      "name": "operators",
+      "ruleset": {
+        "version": 1,
+        "environment": "test",
+        "flags": {
+          "contains": { "key": "contains", "enabled": true, "variations": [true, false], "offVariation": 1, "rules": [ { "id": "a", "clauses": [ { "attribute": "path", "op": "contains", "values": ["/admin"] } ], "serve": { "variation": 0 } } ], "fallthrough": { "variation": 1 } },
+          "starts": { "key": "starts", "enabled": true, "variations": [true, false], "offVariation": 1, "rules": [ { "id": "a", "clauses": [ { "attribute": "email", "op": "startsWith", "values": ["admin@"] } ], "serve": { "variation": 0 } } ], "fallthrough": { "variation": 1 } },
+          "regex": { "key": "regex", "enabled": true, "variations": [true, false], "offVariation": 1, "rules": [ { "id": "a", "clauses": [ { "attribute": "email", "op": "matches", "values": ["^[a-z]+@corp\\.com$"] } ], "serve": { "variation": 0 } } ], "fallthrough": { "variation": 1 } },
+          "num": { "key": "num", "enabled": true, "variations": [true, false], "offVariation": 1, "rules": [ { "id": "a", "clauses": [ { "attribute": "age", "op": "greaterThanOrEqual", "values": [18] } ], "serve": { "variation": 0 } } ], "fallthrough": { "variation": 1 } },
+          "date": { "key": "date", "enabled": true, "variations": [true, false], "offVariation": 1, "rules": [ { "id": "a", "clauses": [ { "attribute": "signedUp", "op": "before", "values": ["2026-01-01T00:00:00Z"] } ], "serve": { "variation": 0 } } ], "fallthrough": { "variation": 1 } },
+          "list-attr": { "key": "list-attr", "enabled": true, "variations": [true, false], "offVariation": 1, "rules": [ { "id": "a", "clauses": [ { "attribute": "roles", "op": "in", "values": ["admin"] } ], "serve": { "variation": 0 } } ], "fallthrough": { "variation": 1 } },
+          "number-in": { "key": "number-in", "enabled": true, "variations": [true, false], "offVariation": 1, "rules": [ { "id": "a", "clauses": [ { "attribute": "tier", "op": "in", "values": [2, 3] } ], "serve": { "variation": 0 } } ], "fallthrough": { "variation": 1 } },
+          "prerelease": { "key": "prerelease", "enabled": true, "variations": [true, false], "offVariation": 1, "rules": [ { "id": "a", "clauses": [ { "attribute": "v", "op": "semVerLessThan", "values": ["2.0.0"] } ], "serve": { "variation": 0 } } ], "fallthrough": { "variation": 1 } }
+        },
+        "segments": {}
+      },
+      "cases": [
+        { "name": "contains", "flag": "contains", "context": { "user": { "key": "u", "path": "/x/admin/y" } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 0 } },
+        { "name": "startsWith miss", "flag": "starts", "context": { "user": { "key": "u", "email": "me@admin" } }, "expect": { "variation": 1, "reason": "Fallthrough" } },
+        { "name": "regex hit", "flag": "regex", "context": { "user": { "key": "u", "email": "bryn@corp.com" } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 0 } },
+        { "name": "number type mismatch", "flag": "num", "context": { "user": { "key": "u", "age": "21" } }, "expect": { "variation": 1, "reason": "Fallthrough" } },
+        { "name": "number gte", "flag": "num", "context": { "user": { "key": "u", "age": 18 } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 0 } },
+        { "name": "date before (iso)", "flag": "date", "context": { "user": { "key": "u", "signedUp": "2025-06-01T00:00:00Z" } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 0 } },
+        { "name": "date before (epoch ms)", "flag": "date", "context": { "user": { "key": "u", "signedUp": 1798761600000 } }, "expect": { "variation": 1, "reason": "Fallthrough" } },
+        { "name": "array attribute", "flag": "list-attr", "context": { "user": { "key": "u", "roles": ["viewer", "admin"] } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 0 } },
+        { "name": "numeric in", "flag": "number-in", "context": { "user": { "key": "u", "tier": 3 } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 0 } },
+        { "name": "prerelease sorts before release", "flag": "prerelease", "context": { "user": { "key": "u", "v": "2.0.0-beta.2" } }, "expect": { "variation": 0, "reason": "RuleMatch", "ruleIndex": 0 } }
+      ]
+    },
+    {
+      "name": "prerequisites",
+      "ruleset": {
+        "version": 1,
+        "environment": "test",
+        "flags": {
+          "parent": { "key": "parent", "enabled": true, "variations": [true, false], "offVariation": 1, "fallthrough": { "variation": 0 } },
+          "parent-off": { "key": "parent-off", "enabled": false, "variations": [true, false], "offVariation": 1, "fallthrough": { "variation": 0 } },
+          "child": { "key": "child", "enabled": true, "variations": ["new", "old"], "offVariation": 1, "prerequisites": [ { "key": "parent", "variation": 0 } ], "fallthrough": { "variation": 0 } },
+          "child-of-off": { "key": "child-of-off", "enabled": true, "variations": ["new", "old"], "offVariation": 1, "prerequisites": [ { "key": "parent-off", "variation": 0 } ], "fallthrough": { "variation": 0 } },
+          "cycle-a": { "key": "cycle-a", "enabled": true, "variations": [true, false], "offVariation": 1, "prerequisites": [ { "key": "cycle-b", "variation": 0 } ], "fallthrough": { "variation": 0 } },
+          "cycle-b": { "key": "cycle-b", "enabled": true, "variations": [true, false], "offVariation": 1, "prerequisites": [ { "key": "cycle-a", "variation": 0 } ], "fallthrough": { "variation": 0 } }
+        },
+        "segments": {}
+      },
+      "cases": [
+        { "name": "prerequisite met", "flag": "child", "context": { "user": { "key": "u" } }, "expect": { "variation": 0, "reason": "Fallthrough" } },
+        { "name": "prerequisite off", "flag": "child-of-off", "context": { "user": { "key": "u" } }, "expect": { "variation": 1, "reason": "PrerequisiteFailed" } },
+        { "name": "cycle fails safe", "flag": "cycle-a", "context": { "user": { "key": "u" } }, "expect": { "variation": 1, "reason": "PrerequisiteFailed" } }
+      ]
+    },
+    {
+      "name": "rollouts and experiments",
+      "ruleset": {
+        "version": 1,
+        "environment": "test",
+        "flags": {
+          "all-in": { "key": "all-in", "enabled": true, "variations": [true, false], "offVariation": 1, "fallthrough": { "rollout": { "bucketBy": "key", "weights": [ { "variation": 0, "weight": 100000 }, { "variation": 1, "weight": 0 } ] } } },
+          "none-in": { "key": "none-in", "enabled": true, "variations": [true, false], "offVariation": 1, "fallthrough": { "rollout": { "bucketBy": "key", "weights": [ { "variation": 0, "weight": 0 }, { "variation": 1, "weight": 100000 } ] } } },
+          "experiment": { "key": "experiment", "enabled": true, "variations": ["control", "treatment"], "offVariation": 0, "fallthrough": { "rollout": { "bucketBy": "key", "experimentKey": "exp-1", "salt": "exp-1", "weights": [ { "variation": 0, "weight": 50000 }, { "variation": 1, "weight": 50000 } ] } } },
+          "by-org": { "key": "by-org", "enabled": true, "variations": [true, false], "offVariation": 1, "fallthrough": { "rollout": { "bucketBy": "org.key", "experimentKey": "exp-org", "weights": [ { "variation": 0, "weight": 100000 } ] } } }
+        },
+        "segments": {}
+      },
+      "cases": [
+        { "name": "100% rollout", "flag": "all-in", "context": { "user": { "key": "anyone" } }, "expect": { "variation": 0, "reason": "Fallthrough" } },
+        { "name": "0% rollout", "flag": "none-in", "context": { "user": { "key": "anyone" } }, "expect": { "variation": 1, "reason": "Fallthrough" } },
+        { "name": "experiment flags exposure", "flag": "experiment", "context": { "user": { "key": "u-1" } }, "expect": { "reason": "Fallthrough", "experiment": "exp-1" } },
+        { "name": "missing bucket attribute: first weight, not in experiment", "flag": "by-org", "context": { "user": { "key": "u" } }, "expect": { "variation": 0, "reason": "Fallthrough", "experiment": null } },
+        { "name": "bucket by org", "flag": "by-org", "context": { "user": { "key": "u" }, "org": { "key": "acme" } }, "expect": { "variation": 0, "reason": "Fallthrough", "experiment": "exp-org" } }
+      ]
+    }
+  ]
+}

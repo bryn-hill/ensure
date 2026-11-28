@@ -1,0 +1,202 @@
+[
+ {
+  "salt": "search",
+  "value": "user-19772",
+  "bucket": 75104
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "émoji-😀-1",
+  "bucket": 59234
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "user-66510",
+  "bucket": 12683
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "user-56838",
+  "bucket": 45971
+ },
+ {
+  "salt": "exp-1",
+  "value": "577814",
+  "bucket": 41798
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "org-5",
+  "bucket": 41578
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "613984",
+  "bucket": 92127
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "org-7",
+  "bucket": 56694
+ },
+ {
+  "salt": "search",
+  "value": "user-54937",
+  "bucket": 5640
+ },
+ {
+  "salt": "search",
+  "value": "org-9",
+  "bucket": 9123
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "org-10",
+  "bucket": 17525
+ },
+ {
+  "salt": "search",
+  "value": "user-12770",
+  "bucket": 44795
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "215963",
+  "bucket": 45606
+ },
+ {
+  "salt": "ü-flag",
+  "value": "488218",
+  "bucket": 40090
+ },
+ {
+  "salt": "search",
+  "value": "org-14",
+  "bucket": 74364
+ },
+ {
+  "salt": "exp-1",
+  "value": "émoji-😀-15",
+  "bucket": 81332
+ },
+ {
+  "salt": "ü-flag",
+  "value": "764878",
+  "bucket": 53673
+ },
+ {
+  "salt": "search",
+  "value": "user-79817",
+  "bucket": 68358
+ },
+ {
+  "salt": "ü-flag",
+  "value": "émoji-😀-18",
+  "bucket": 64673
+ },
+ {
+  "salt": "exp-1",
+  "value": "user-64089",
+  "bucket": 50265
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "émoji-😀-20",
+  "bucket": 16848
+ },
+ {
+  "salt": "search",
+  "value": "367188",
+  "bucket": 58886
+ },
+ {
+  "salt": "ü-flag",
+  "value": "user-9012",
+  "bucket": 70684
+ },
+ {
+  "salt": "search",
+  "value": "user-62141",
+  "bucket": 24001
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "émoji-😀-24",
+  "bucket": 38141
+ },
+ {
+  "salt": "ü-flag",
+  "value": "751438",
+  "bucket": 57302
+ },
+ {
+  "salt": "search",
+  "value": "986341",
+  "bucket": 24432
+ },
+ {
+  "salt": "search",
+  "value": "user-22026",
+  "bucket": 11347
+ },
+ {
+  "salt": "ü-flag",
+  "value": "émoji-😀-28",
+  "bucket": 27017
+ },
+ {
+  "salt": "exp-1",
+  "value": "259642",
+  "bucket": 18705
+ },
+ {
+  "salt": "ü-flag",
+  "value": "org-30",
+  "bucket": 84693
+ },
+ {
+  "salt": "ü-flag",
+  "value": "émoji-😀-31",
+  "bucket": 75599
+ },
+ {
+  "salt": "exp-1",
+  "value": "émoji-😀-32",
+  "bucket": 8352
+ },
+ {
+  "salt": "ü-flag",
+  "value": "715887",
+  "bucket": 23058
+ },
+ {
+  "salt": "exp-1",
+  "value": "org-34",
+  "bucket": 42859
+ },
+ {
+  "salt": "exp-1",
+  "value": "org-35",
+  "bucket": 6374
+ },
+ {
+  "salt": "checkout.new-flow",
+  "value": "org-36",
+  "bucket": 43346
+ },
+ {
+  "salt": "search",
+  "value": "org-37",
+  "bucket": 56958
+ },
+ {
+  "salt": "ü-flag",
+  "value": "émoji-😀-38",
+  "bucket": 79687
+ },
+ {
+  "salt": "exp-1",
+  "value": "user-90504",
+  "bucket": 9027
+ }
+]
