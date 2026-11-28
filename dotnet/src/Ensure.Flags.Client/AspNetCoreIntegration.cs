@@ -75,7 +75,9 @@ public static class FeatureFlagsClientServiceCollectionExtensions
         services.Configure(configure);
         if (context is not null) services.Configure(context); else services.AddOptions<FlagContextOptions>();
         services.AddHttpContextAccessor();
-        services.AddHttpClient<FeatureFlagsClient>(c => c.Timeout = Timeout.InfiniteTimeSpan);
+        // A named client, not a typed one: AddHttpClient<T> registers T as transient, which would make the
+        // TryAddSingleton below a no-op and hand every consumer a fresh, never-started client.
+        services.AddHttpClient(nameof(FeatureFlagsClient), c => c.Timeout = Timeout.InfiniteTimeSpan);
         services.TryAddSingleton<FeatureFlagsClient>(sp => ActivatorUtilities.CreateInstance<FeatureFlagsClient>(sp,
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(FeatureFlagsClient))));
         services.TryAddSingleton<IFeatureFlags>(sp => sp.GetRequiredService<FeatureFlagsClient>());

@@ -171,7 +171,7 @@ public sealed class FeatureFlagsClient : IFeatureFlags, IHostedService, IAsyncDi
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        if (_cts is null) return;
+        if (_cts is null || _cts.IsCancellationRequested) return;
         _cts.Cancel();
         try { await FlushAsync(cancellationToken); } catch (Exception ex) { _log.LogDebug(ex, "Final flush failed"); }
         foreach (var t in new[] { _sync, _flusher })
@@ -180,9 +180,13 @@ public sealed class FeatureFlagsClient : IFeatureFlags, IHostedService, IAsyncDi
 
     public async ValueTask DisposeAsync()
     {
+        // DI disposes this once per registration that resolves it (client, IFeatureFlags, hosted service).
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         await StopAsync(CancellationToken.None);
         _cts?.Dispose();
     }
+
+    private int _disposed;
 
     private async Task SyncLoopAsync(CancellationToken ct)
     {
