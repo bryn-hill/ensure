@@ -1,0 +1,20 @@
+{
+  "name": "@ensure/diagnostics",
+  "version": "0.1.0",
+  "peerDependencies": {
+    "@angular/common": ">=20.0.0",
+    "@angular/core": ">=20.0.0",
+    "@ensure/core": "^0.1.0",
+    "@angular/router": ">=20.0.0"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "sideEffects": false,
+  "description": "In-app developer diagnostics panel for Angular apps with a .NET backend.",
+  "peerDependenciesMeta": {
+    "@angular/router": {
+      "optional": true
+    }
+  }
+}

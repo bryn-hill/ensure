@@ -6,6 +6,9 @@
     "paths": {
       "@ensure/core": [
         "./dist/core"
+      ],
+      "@ensure/diagnostics": [
+        "./dist/diagnostics"
       ]
     },
     "strict": true,
@@ -34,6 +37,15 @@
     },
     {
       "path": "./packages/core/tsconfig.spec.json"
+    },
+    {
+      "path": "./packages/diagnostics/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/diagnostics/tsconfig.spec.json"
+    },
+    {
+      "path": "./samples/sample-app/tsconfig.app.json"
     }
   ]
 }
