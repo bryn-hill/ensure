@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>Ensure.BugReports</PackageId>
+    <Description>Self-hosted bug report ingest, storage and triage API for Ensure.</Description>
+    <RootNamespace>Ensure.BugReports</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.11" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Dashboard\dashboard.html" LogicalName="Ensure.BugReports.Dashboard.dashboard.html" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Ensure.Core/Ensure.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ensure.BugReports.Tests" />
+  </ItemGroup>
+</Project>

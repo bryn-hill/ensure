@@ -9,6 +9,9 @@
       ],
       "@ensure/diagnostics": [
         "./dist/diagnostics"
+      ],
+      "@ensure/bug-reporter": [
+        "./dist/bug-reporter"
       ]
     },
     "strict": true,
