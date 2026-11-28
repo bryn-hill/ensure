@@ -3,17 +3,20 @@
   "version": "0.1.0",
   "scripts": {
     "ng": "ng",
-    "build": "ng build core && ng build bug-reporter && ng build diagnostics && ng build flags",
+    "build": "ng build core && ng build diagnostics && ng build flags && ng build bug-reporter",
     "build:core": "ng build core",
-    "test": "ng test core --watch=false --browsers=ChromeHeadlessCI && ng test bug-reporter --watch=false --browsers=ChromeHeadlessCI && ng test diagnostics --watch=false --browsers=ChromeHeadlessCI && ng test flags --watch=false --browsers=ChromeHeadlessCI && ng test flags-admin --watch=false --browsers=ChromeHeadlessCI",
+    "test": "ng test core --watch=false --browsers=ChromeHeadlessCI && ng test diagnostics --watch=false --browsers=ChromeHeadlessCI && ng test flags --watch=false --browsers=ChromeHeadlessCI && ng test bug-reporter --watch=false --browsers=ChromeHeadlessCI && ng test flags-admin --watch=false --browsers=ChromeHeadlessCI",
     "test:dotnet": "dotnet test dotnet/Ensure.sln",
     "build:bug-reporter": "ng build core && ng build bug-reporter",
     "start:bug-reporter-demo": "ng build core && ng build bug-reporter && ng serve bug-reporter-demo",
     "build:flags": "ng build core && ng build flags",
-    "test:flags": "ng test flags --watch=false",
+    "test:flags": "ng test flags --watch=false --browsers=ChromeHeadlessCI",
     "build:flags-admin": "ng build core && ng build flags && ng build flags-admin",
     "start:flags-admin": "ng serve flags-admin",
-    "test:flags-admin": "ng test flags-admin --watch=false"
+    "test:flags-admin": "ng test flags-admin --watch=false",
+    "playground:build": "ng build core && ng build diagnostics && ng build flags && ng build bug-reporter && ng build playground && ng build flags-admin --configuration playground",
+    "playground": "npm run playground:build && dotnet run --project dotnet/samples/Ensure.Playground",
+    "playground:dev": "ng serve playground"
   },
   "prettier": {
     "printWidth": 100,
@@ -35,10 +38,10 @@
     "@angular/forms": "^20.3.0",
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
-    "modern-screenshot": "^4.7.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
-    "zone.js": "~0.15.0"
+    "zone.js": "~0.15.0",
+    "modern-screenshot": "^4.7.0"
   },
   "devDependencies": {
     "@angular/build": "^20.3.43",

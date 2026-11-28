@@ -54,3 +54,6 @@ TestResults/
 *.db-shm
 *.db-wal
 dotnet/src/Ensure.Flags.Server/wwwroot/
+
+# Ensure playground local data
+App_Data/

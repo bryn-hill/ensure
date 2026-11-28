@@ -11,6 +11,10 @@ Standalone developer tools for Angular apps with a .NET backend, sharing one cor
 
 `CONTRACT.md` describes the shared core API every tool builds on.
 
+## Try it
+
+The playground wires all three tools into one Angular + .NET app: `docker compose up --build` (or `npm ci && npm run playground`), then open http://localhost:5100. See [samples/playground/README.md](samples/playground/README.md) for what to try.
+
 ## Versions
 
 - .NET libraries target `net8.0`, so .NET 8, 9 and 10 apps can use them.

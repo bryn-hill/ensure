@@ -1,0 +1,56 @@
+:root {
+  --ink: #111827; --muted: #6b7280; --line: #e5e7eb; --surface: #ffffff; --page: #f6f7f9;
+  --brand: #4f46e5; --brand-soft: #eef2ff; --good: #15803d; --bad: #b91c1c;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--brand); }
+code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+kbd { font: 11px ui-monospace, monospace; border: 1px solid #c7cad1; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; margin-left: 4px; color: var(--muted); }
+button { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #d1d5db; background: white; color: var(--ink); cursor: pointer; font: inherit; }
+button:hover { border-color: #9ca3af; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--brand); border-color: var(--brand); color: white; }
+button.link { border: 0; background: none; color: var(--brand); padding: 0; height: auto; }
+input { height: 34px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; width: 100%; }
+label { display: grid; gap: 4px; margin: 8px 0; color: var(--muted); font-size: 12px; }
+h1 { font-size: 22px; margin: 0 0 8px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+h3 { font-size: 13px; margin: 18px 0 4px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 10px; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+
+.top { display: flex; align-items: center; gap: 24px; padding: 12px 24px; background: #0d1b3d; color: white; flex-wrap: wrap; }
+.top a, .top .link { color: #c7d2fe; }
+.brand { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.brand small { font-weight: 400; color: #a5b4fc; }
+.logo { width: 20px; height: 20px; border-radius: 6px; background: linear-gradient(135deg, #818cf8, #22d3ee); }
+.top-nav { display: flex; gap: 16px; align-items: center; }
+.who { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.persona { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.12); }
+.persona.on { background: #fbbf24; color: #111827; font-weight: 600; }
+.banner { background: var(--brand-soft); color: #3730a3; padding: 8px 24px; font-weight: 500; }
+
+main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+.intro { margin-bottom: 20px; }
+.intro ol { margin: 0; padding-left: 20px; color: #374151; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.muted { color: var(--muted); }
+.row, .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+.checkout { min-width: 170px; }
+.checkout.bold { background: #059669; border-color: #059669; color: white; font-weight: 700; }
+.tag { font-size: 11px; background: #fef3c7; color: #92400e; padding: 0 6px; border-radius: 999px; }
+.status { padding: 8px 10px; border-radius: 8px; background: #ecfdf5; color: var(--good); }
+.status.bad { background: #fef2f2; color: var(--bad); }
+.products { list-style: none; padding: 0; margin: 10px 0 0; }
+.products li { display: flex; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.products li span:first-child { flex: 1; }
+.rating { color: #b45309; }
+.beta { margin-top: 12px; padding: 10px; border-radius: 8px; border: 1px dashed #a78bfa; background: #f5f3ff; color: #5b21b6; }
+.account { display: flex; gap: 24px; padding: 12px; border-radius: 10px; background: #f9fafb; border: 1px solid var(--line); margin: 10px 0; }
+.account small { color: var(--muted); }
+.account-number { font: 13px ui-monospace, monospace; }
+.big { font-size: 20px; font-weight: 700; }

@@ -45,22 +45,34 @@
       "path": "./packages/core/tsconfig.spec.json"
     },
     {
-      "path": "./packages/flags/tsconfig.lib.json"
-    },
-    {
-      "path": "./packages/flags/tsconfig.spec.json"
-    },
-    {
-      "path": "./packages/flags-admin/tsconfig.app.json"
-    },
-    {
       "path": "./packages/diagnostics/tsconfig.lib.json"
     },
     {
       "path": "./packages/diagnostics/tsconfig.spec.json"
     },
     {
+      "path": "./packages/flags/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/flags/tsconfig.spec.json"
+    },
+    {
+      "path": "./packages/bug-reporter/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/bug-reporter/tsconfig.spec.json"
+    },
+    {
+      "path": "./packages/flags-admin/tsconfig.app.json"
+    },
+    {
       "path": "./samples/sample-app/tsconfig.app.json"
+    },
+    {
+      "path": "./examples/bug-reporter-demo/tsconfig.app.json"
+    },
+    {
+      "path": "./samples/playground/tsconfig.app.json"
     }
   ]
 }
