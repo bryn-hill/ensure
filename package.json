@@ -8,7 +8,10 @@
     "test": "ng test core --watch=false",
     "test:dotnet": "dotnet test dotnet/Ensure.sln",
     "build:flags": "ng build core && ng build flags",
-    "test:flags": "ng test flags --watch=false"
+    "test:flags": "ng test flags --watch=false",
+    "build:flags-admin": "ng build core && ng build flags && ng build flags-admin",
+    "start:flags-admin": "ng serve flags-admin",
+    "test:flags-admin": "ng test flags-admin --watch=false"
   },
   "prettier": {
     "printWidth": 100,

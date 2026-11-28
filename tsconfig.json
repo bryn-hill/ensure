@@ -43,6 +43,9 @@
     },
     {
       "path": "./packages/flags/tsconfig.spec.json"
+    },
+    {
+      "path": "./packages/flags-admin/tsconfig.app.json"
     }
   ]
 }

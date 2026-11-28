@@ -563,7 +563,11 @@ public sealed class AdminService(FlagsDbContext db, ChangeHub hub, RulesetProvid
             return $"{w.Weight / 1000.0:0.#}% {Name(w.Variation)}";
         }
         var serve = fc.Fallthrough.Variation is int v ? Name(v) : "?";
-        return fc.Rules.Count + fc.Targets.Count == 0 ? serve : $"{serve} + {fc.Rules.Count + fc.Targets.Count} rules";
+        var parts = new List<string>();
+        if (fc.Rules.Count > 0) parts.Add(fc.Rules.Count == 1 ? "1 rule" : $"{fc.Rules.Count} rules");
+        var targeted = fc.Targets.Sum(t => t.Values.Count);
+        if (targeted > 0) parts.Add(targeted == 1 ? "1 target" : $"{targeted} targets");
+        return parts.Count == 0 ? serve : $"{string.Join(", ", parts)}, else {serve}";
     }
 
     private ProjectDto ToDto(ProjectEntity p, IEnumerable<EnvironmentEntity> envs) =>

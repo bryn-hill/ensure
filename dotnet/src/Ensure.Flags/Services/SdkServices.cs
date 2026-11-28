@@ -56,7 +56,9 @@ public sealed class EventIngest(FlagsDbContext db, IOptions<FlagsOptions> option
         foreach (var e in events)
         {
             // Clamp client clocks: accept up to 24h in the past, never in the future.
-            var at = e.Timestamp is long ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : now;
+            // Browser clocks drift: trust the client's time only when it is plausible.
+            var at = e.Timestamp is long ms && ms > now.AddDays(-1).ToUnixTimeMilliseconds() && ms < now.AddMinutes(5).ToUnixTimeMilliseconds()
+                ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : now;
             if (at > now) at = now;
             if (at < now.AddDays(-1)) continue;
 

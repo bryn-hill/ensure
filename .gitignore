@@ -46,7 +46,6 @@ Thumbs.db
 *.db
 *.db-shm
 *.db-wal
-dotnet/src/Ensure.Flags.Server/wwwroot/*
-!dotnet/src/Ensure.Flags.Server/wwwroot/index.html
+dotnet/src/Ensure.Flags.Server/wwwroot/
 bin/
 obj/

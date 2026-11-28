@@ -59,6 +59,7 @@ var app = builder.Build();
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRouting(); // after static files, so the SPA fallback route doesn't shadow them
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -67,8 +68,12 @@ app.MapHealthChecks("/health/live");
 app.MapHealthChecks("/health/ready");
 app.MapEnsure();
 
-// The admin UI is a single-page app: unknown non-API paths serve index.html.
-app.MapFallbackToFile("index.html");
+// The admin UI is a single-page app: unknown paths outside the API serve index.html.
+const string spaRoute = "{*path:regex(^(?!_ensure/|health/).*$)}";
+if (File.Exists(Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html")))
+    app.MapFallbackToFile(spaRoute, "index.html");
+else
+    app.MapFallback(spaRoute, () => Results.Text("Ensure Flags API is running. The admin UI is not built: run `npm run build:flags-admin`.", "text/plain"));
 
 app.Run();
 
