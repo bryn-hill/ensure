@@ -45,3 +45,6 @@ Thumbs.db
 # .NET
 bin/
 obj/
+*.user
+.vs/
+TestResults/

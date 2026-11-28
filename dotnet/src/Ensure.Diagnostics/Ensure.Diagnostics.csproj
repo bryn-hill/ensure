@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <PackageId>Ensure.Diagnostics</PackageId>
+    <Description>Backend half of the Ensure developer diagnostics panel: request traces joined to the browser by W3C trace ID, live logs, EF Core query capture, health, and Entra ID persona switching.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\Ensure.Core\Ensure.Core.csproj" />
+    <InternalsVisibleTo Include="Ensure.Diagnostics.Tests" />
+  </ItemGroup>
+</Project>

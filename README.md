@@ -16,6 +16,13 @@ Standalone developer tools for Angular apps with a .NET backend, sharing one cor
 - .NET libraries target `net8.0`, so .NET 8, 9 and 10 apps can use them.
 - Angular libraries are built with Angular 20 and need Angular 20 or later. Standalone APIs and signals only.
 
+## Try it
+
+```bash
+npm ci && npm run build && npx ng build sample
+cd dotnet/samples/Ensure.Sample.Api && dotnet run     # http://localhost:5080, press Ctrl Shift D
+```
+
 ## Building
 
 ```bash
