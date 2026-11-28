@@ -1,0 +1,41 @@
+# Ensure
+
+Standalone developer tools for Angular apps with a .NET backend, sharing one core:
+
+| Tool | Angular | .NET |
+| --- | --- | --- |
+| Shared core | `@ensure/core` (`packages/core`) | `Ensure.Core` (`dotnet/src/Ensure.Core`) |
+| Developer diagnostics panel | `@ensure/diagnostics` | `Ensure.Diagnostics` |
+| Feature flags and A/B tests | `@ensure/flags` | `Ensure.Flags` |
+| Bug reporter | `@ensure/bug-reporter` | `Ensure.BugReports` |
+
+`CONTRACT.md` describes the shared core API every tool builds on.
+
+## Versions
+
+- .NET libraries target `net8.0`, so .NET 8, 9 and 10 apps can use them.
+- Angular libraries are built with Angular 20 and need Angular 20 or later. Standalone APIs and signals only.
+
+## Building
+
+```bash
+npm ci
+npm run build          # Angular libraries into dist/
+npm test               # Angular tests in headless Chrome (set CHROME_BIN if Chrome is not on PATH)
+dotnet test dotnet/Ensure.sln
+```
+
+## Wiring the core into an app
+
+```ts
+// app.config.ts
+provideHttpClient(withInterceptors([ensureInterceptor])),
+provideEnsure({ appName: 'Orders', release: '1.4.2' } /*, withDiagnostics(), withFlags(), withBugReporter() */),
+```
+
+```csharp
+// Program.cs
+builder.Services.AddEnsure(o => o.AppName = "Orders") /* .AddDiagnostics() .AddFlags() .AddBugReports() */;
+...
+app.MapEnsure();   // every tool's endpoints under /_ensure/{tool}
+```

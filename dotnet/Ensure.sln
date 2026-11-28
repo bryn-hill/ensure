@@ -1,0 +1,27 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{40706590-054C-480E-AE58-9C659216DB53}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ensure.Core", "src\Ensure.Core\Ensure.Core.csproj", "{929D4328-C7C4-4EBE-9177-804C83263B82}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{929D4328-C7C4-4EBE-9177-804C83263B82}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{929D4328-C7C4-4EBE-9177-804C83263B82}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{929D4328-C7C4-4EBE-9177-804C83263B82}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{929D4328-C7C4-4EBE-9177-804C83263B82}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{929D4328-C7C4-4EBE-9177-804C83263B82} = {40706590-054C-480E-AE58-9C659216DB53}
+	EndGlobalSection
+EndGlobal

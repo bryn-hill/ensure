@@ -1,0 +1,18 @@
+{
+  "name": "@ensure/core",
+  "version": "0.1.0",
+  "peerDependencies": {
+    "@angular/common": ">=20.0.0",
+    "@angular/core": ">=20.0.0"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "sideEffects": false,
+  "description": "Shared core for the Ensure developer tools: config, capture, tracing interceptor, redaction.",
+  "peerDependenciesMeta": {
+    "@angular/router": {
+      "optional": true
+    }
+  }
+}
