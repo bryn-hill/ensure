@@ -1,0 +1,21 @@
+{
+  "name": "@ensure/flags",
+  "version": "0.1.0",
+  "description": "Angular SDK for Ensure feature flags and A/B tests: signals, a structural directive, a route guard and live updates.",
+  "peerDependencies": {
+    "@angular/common": ">=20.0.0",
+    "@angular/core": ">=20.0.0",
+    "@angular/router": ">=20.0.0",
+    "@ensure/core": "^0.1.0",
+    "rxjs": "^7.8.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/router": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "sideEffects": false
+}

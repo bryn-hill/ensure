@@ -7,6 +7,9 @@
       "@ensure/core": [
         "./dist/core"
       ],
+      "@ensure/flags": [
+        "./dist/flags"
+      ],
       "@ensure/diagnostics": [
         "./dist/diagnostics"
       ],
@@ -40,6 +43,15 @@
     },
     {
       "path": "./packages/core/tsconfig.spec.json"
+    },
+    {
+      "path": "./packages/flags/tsconfig.lib.json"
+    },
+    {
+      "path": "./packages/flags/tsconfig.spec.json"
+    },
+    {
+      "path": "./packages/flags-admin/tsconfig.app.json"
     },
     {
       "path": "./packages/diagnostics/tsconfig.lib.json"

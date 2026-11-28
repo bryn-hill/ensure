@@ -305,6 +305,105 @@
           }
         }
       }
+    },
+    "flags": {
+      "projectType": "library",
+      "root": "packages/flags",
+      "sourceRoot": "packages/flags/src",
+      "prefix": "ensure",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "packages/flags/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "packages/flags/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:karma",
+          "options": {
+            "tsConfig": "packages/flags/tsconfig.spec.json",
+            "karmaConfig": "karma.conf.js"
+          }
+        }
+      }
+    },
+    "flags-admin": {
+      "projectType": "application",
+      "root": "packages/flags-admin",
+      "sourceRoot": "packages/flags-admin/src",
+      "prefix": "ef",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "packages/flags-admin/src/main.ts",
+            "index": "packages/flags-admin/src/index.html",
+            "tsConfig": "packages/flags-admin/tsconfig.app.json",
+            "styles": [
+              "packages/flags-admin/src/styles.css"
+            ],
+            "outputPath": {
+              "base": "dotnet/src/Ensure.Flags.Server/wwwroot",
+              "browser": ""
+            },
+            "deleteOutputPath": true
+          },
+          "configurations": {
+            "production": {
+              "outputHashing": "all",
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "8kB",
+                  "maximumError": "16kB"
+                }
+              ]
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "packages/flags-admin/proxy.conf.json"
+          },
+          "configurations": {
+            "production": {
+              "buildTarget": "flags-admin:build:production"
+            },
+            "development": {
+              "buildTarget": "flags-admin:build:development"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:karma",
+          "options": {
+            "tsConfig": "packages/flags-admin/tsconfig.spec.json",
+            "karmaConfig": "karma.conf.js",
+            "styles": [
+              "packages/flags-admin/src/styles.css"
+            ]
+          }
+        }
+      }
     }
   }
 }

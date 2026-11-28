@@ -48,3 +48,9 @@ obj/
 *.user
 .vs/
 TestResults/
+
+# Ensure.Flags
+*.db
+*.db-shm
+*.db-wal
+dotnet/src/Ensure.Flags.Server/wwwroot/

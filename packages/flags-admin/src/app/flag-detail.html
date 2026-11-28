@@ -1,0 +1,227 @@
+<datalist id="ef-attributes">
+  @for (a of attributes(); track a) { <option [value]="a"></option> }
+</datalist>
+
+@if (loadError()) {
+  <div class="page"><a routerLink="/flags">← Flags</a><div class="card error-text">{{ loadError() }}</div></div>
+} @else if (!flag() || !draft()) {
+  <div class="empty">Loading…</div>
+} @else {
+  @let f = flag()!;
+  @let d = draft()!;
+  @let ro = !state.canEdit() || f.archived;
+  <header class="bar-top">
+    <div class="crumbs"><a routerLink="/flags">Flags</a> › <span class="key">{{ f.key }}</span></div>
+    <ef-env-tabs [dots]="envDots()" />
+    <div class="spacer row">
+      @if (dirtyEnvs().length) {
+        <span class="warn" style="font-size: 12px">● Unsaved in {{ dirtyEnvs().length === 1 && dirty() ? env()!.name : dirtyEnvs().length + ' environments' }}</span>
+      }
+      <button class="ghost" (click)="openSettings()">Settings</button>
+      <button class="danger" (click)="kill()" [disabled]="ro" title="Turn this flag off in every environment">Kill switch</button>
+    </div>
+  </header>
+
+  <div class="split">
+    <main class="builder">
+      <div class="row">
+        <div>
+          <h1>{{ f.name }}</h1>
+          @if (f.description) { <div class="muted">{{ f.description }}</div> }
+        </div>
+        <span class="spacer"></span>
+        @if (f.archived) { <span class="pill orange">Archived</span> }
+        @if (lockedExperiment()) { <span class="pill cyan">Experiment {{ lockedExperiment() }} running</span> }
+        <label class="row" style="gap: 8px">
+          <span>{{ d.enabled ? 'On' : 'Off' }} in {{ env()!.name }}</span>
+          <button class="switch" role="switch" [attr.aria-checked]="d.enabled" aria-label="Flag on in this environment"
+            [disabled]="ro" (click)="d.enabled = !d.enabled; touch()"></button>
+        </label>
+      </div>
+
+      @if (!d.enabled) {
+        <div class="card off-note">
+          <div class="row"><span>The flag is off here, so everyone gets</span>
+            <select class="val" [ngModel]="d.offVariation" (ngModelChange)="d.offVariation = +$event; touch()" [disabled]="ro" aria-label="Off variation">
+              @for (v of f.variations; track $index) { <option [value]="$index">{{ label($index) }}</option> }
+            </select>
+            <span class="muted">The rules below take effect when you turn it on.</span>
+          </div>
+        </div>
+      }
+
+      <!-- Prerequisites -->
+      @if (d.prerequisites.length) {
+        <section class="card">
+          <div class="label">Prerequisites</div>
+          @for (p of d.prerequisites; track $index) {
+            <div class="row">
+              <span class="muted">Only if</span>
+              <select [ngModel]="p.key" (ngModelChange)="p.key = $event; touch()" [disabled]="ro" aria-label="Prerequisite flag" class="key">
+                <option value="" disabled>Choose a flag</option>
+                @for (o of otherFlags(); track o.key) { <option [value]="o.key">{{ o.key }}</option> }
+              </select>
+              <span class="muted">serves</span>
+              <select class="val" [ngModel]="p.variation" (ngModelChange)="p.variation = +$event; touch()" [disabled]="ro || !p.key" aria-label="Required variation">
+                @for (v of variationsOf(p.key); track $index) { <option [value]="$index">{{ v.name || show(v.value) }}</option> }
+              </select>
+              <button class="ghost" (click)="removePrerequisite($index)" [disabled]="ro" aria-label="Remove prerequisite">✕</button>
+            </div>
+          }
+          @for (e of errorsFor('prerequisites'); track e) { <div class="error-text">{{ e }}</div> }
+        </section>
+      }
+
+      <!-- Individual targets -->
+      @if (d.targets.length) {
+        <section class="card">
+          <div class="label">Individual targets</div>
+          @for (t of d.targets; track $index) {
+            <div class="row">
+              <span class="muted">Serve</span>
+              <select class="val" [ngModel]="t.variation" (ngModelChange)="t.variation = +$event; touch()" [disabled]="ro" aria-label="Target variation">
+                @for (v of f.variations; track $index) { <option [value]="$index">{{ label($index) }}</option> }
+              </select>
+              <span class="muted">to</span>
+              <input class="attr" [ngModel]="t.contextKind" (ngModelChange)="t.contextKind = $event; touch()" style="width: 70px" aria-label="Context kind" [disabled]="ro">
+              <span class="muted">keys</span>
+              <input class="lit" style="flex: 1; min-width: 180px" [value]="t.values.join(', ')" (change)="setTargetValues(t, $any($event.target).value)"
+                placeholder="qa-01, qa-02" aria-label="Keys" [disabled]="ro">
+              <button class="ghost" (click)="removeTarget($index)" [disabled]="ro" aria-label="Remove target">✕</button>
+            </div>
+          }
+          @for (e of errorsFor('targets'); track e) { <div class="error-text">{{ e }}</div> }
+        </section>
+      }
+
+      <!-- Rules -->
+      @for (r of d.rules; track r.id; let i = $index) {
+        <section class="card" [class.modified]="modifiedRules().has(r.id)">
+          <div class="row">
+            <span class="label">Rule {{ i + 1 }} ·</span>
+            <input class="title-input" [ngModel]="r.description" (ngModelChange)="r.description = $event; touch()" placeholder="Describe this rule"
+              aria-label="Rule description" [disabled]="ro">
+            <span class="spacer"></span>
+            @if (modifiedRules().has(r.id)) { <span class="warn" style="font-size: 12px">{{ isNewRule(r.id) ? 'new' : 'modified' }}</span> }
+            <button class="ghost" (click)="moveRule(i, -1)" [disabled]="ro || i === 0" aria-label="Move rule up" title="Move up">↑</button>
+            <button class="ghost" (click)="moveRule(i, 1)" [disabled]="ro || i === d.rules.length - 1" aria-label="Move rule down" title="Move down">↓</button>
+            <button class="ghost" (click)="removeRule(i)" [disabled]="ro || isLocked(r.serve)" aria-label="Delete rule" title="Delete rule">✕</button>
+          </div>
+          @for (c of r.clauses; track c; let ci = $index) {
+            <ef-clause [clause]="c" [first]="ci === 0" [segments]="segments()" [disabled]="ro" (changed)="touch()" (remove)="removeClause(r, ci)" />
+          }
+          <div><button class="ghost" (click)="addClause(r)" [disabled]="ro">+ and…</button></div>
+          <ef-serve [serve]="r.serve" [variations]="f.variations" [disabled]="ro" [locked]="isLocked(r.serve)" [rev]="rev()" (changed)="touch()" />
+          @for (e of errorsFor('rules[' + i + ']'); track e) { <div class="error-text">{{ e }}</div> }
+        </section>
+      }
+
+      <section class="card">
+        <div class="row"><span>Everyone else</span></div>
+        <ef-serve [serve]="d.fallthrough" [variations]="f.variations" [disabled]="ro" [locked]="isLocked(d.fallthrough)" [rev]="rev()" (changed)="touch()" />
+        @for (e of errorsFor('fallthrough'); track e) { <div class="error-text">{{ e }}</div> }
+      </section>
+
+      <div class="row">
+        <button class="dashed" (click)="addRule()" [disabled]="ro">+ Add rule</button>
+        <button class="dashed" (click)="addTarget()" [disabled]="ro">+ Target individuals</button>
+        <button class="dashed" (click)="addPrerequisite()" [disabled]="ro">+ Prerequisite</button>
+        <span class="spacer"></span>
+        @if (d.enabled) {
+          <span class="muted">When off, serve</span>
+          <select class="val" [ngModel]="d.offVariation" (ngModelChange)="d.offVariation = +$event; touch()" [disabled]="ro" aria-label="Off variation">
+            @for (v of f.variations; track $index) { <option [value]="$index">{{ label($index) }}</option> }
+          </select>
+        }
+      </div>
+
+      <div class="muted meta">
+        Version {{ saved()!.version }} · updated {{ ago(saved()!.updatedAt) }}{{ saved()!.updatedBy ? ' by ' + saved()!.updatedBy : '' }} ·
+        last evaluated {{ ago(f.environments[env()!.key]?.lastEvaluatedAt) }} ·
+        <a [routerLink]="['/audit']" [queryParams]="{ resource: f.key }">history</a>
+      </div>
+
+      @if (settingsOpen) {
+        <section class="card">
+          <div class="label">Flag settings</div>
+          <div class="grid2">
+            <label class="field">Name <input [(ngModel)]="settings.name"></label>
+            <label class="field">Owner <input [(ngModel)]="settings.owner" placeholder="team or person"></label>
+          </div>
+          <label class="field">Description <input [(ngModel)]="settings.description"></label>
+          <label class="field">Tags <input [(ngModel)]="settings.tags" placeholder="checkout, web"></label>
+          <div class="label" style="margin-top: 6px">Variation names</div>
+          @for (v of f.variations; track $index) {
+            <div class="row"><span [style.color]="colors[$index % colors.length]">●</span><code class="val" style="min-width: 80px">{{ show(v.value) }}</code>
+              <input [(ngModel)]="settings.variationNames[$index]" placeholder="name" [attr.aria-label]="'Name for variation ' + $index"></div>
+          }
+          <div class="row">
+            <label class="check"><input type="checkbox" [(ngModel)]="settings.temporary"> Temporary</label>
+            <label class="check"><input type="checkbox" [(ngModel)]="settings.client"> Available to browser SDKs</label>
+            <span class="spacer"></span>
+            <button class="ghost" (click)="archive()" [disabled]="!state.canEdit()">{{ f.archived ? 'Restore' : 'Archive' }}</button>
+            <button (click)="settingsOpen = false">Cancel</button>
+            <button class="primary" (click)="saveSettings()" [disabled]="!state.canEdit()">Save settings</button>
+          </div>
+        </section>
+      }
+    </main>
+
+    <aside class="preview">
+      <section class="pane">
+        <div class="label tab">Test a context</div>
+        <textarea rows="7" [class.invalid]="!!parsedContext().error" [ngModel]="contextText()" (ngModelChange)="contextText.set($event)"
+          aria-label="Evaluation context (JSON)" spellcheck="false"></textarea>
+        @if (parsedContext().error) { <div class="error-text">{{ parsedContext().error }}</div> }
+        @if (preview(); as p) {
+          <div class="result">
+            <div class="row"><span>Result</span><span class="spacer"></span>
+              @if (p.before && p.before.variationIndex !== p.pending.variationIndex) {
+                <span class="val muted" style="text-decoration: line-through">{{ show(p.before.value) }}</span><span class="muted">→</span>
+              }
+              <span class="val" [style.color]="p.pending.variationIndex !== null ? colors[p.pending.variationIndex % colors.length] : 'var(--red)'">{{ show(p.pending.value) }}</span>
+            </div>
+            <div style="font-size: 12px">{{ p.explanation }}</div>
+            @if (dirty()) { <div class="muted" style="font-size: 12px">Evaluated against your unsaved changes.</div> }
+          </div>
+        }
+        <div class="row">
+          <button class="ghost" (click)="checkOnServer()" [disabled]="!parsedContext().ctx">Check saved version on the server</button>
+          @if (serverResult(); as sr) {
+            <span style="font-size: 12px">Server: <span class="val">{{ show(sr.value) }}</span> <span class="muted">({{ sr.reason.kind }})</span></span>
+          }
+        </div>
+      </section>
+
+      <section class="pane">
+        <div class="label">Pending change</div>
+        @if (!dirty()) {
+          <div class="muted">No unsaved changes in {{ env()!.name }}.</div>
+        } @else {
+          <div class="diff">
+            @for (l of diff(); track $index) {
+              <div [class.add]="l.kind === 'add'" [class.del]="l.kind === 'del'" [class.muted]="l.kind === 'gap' || l.kind === 'same'">{{ l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  ' }}{{ l.text }}</div>
+            }
+          </div>
+          <label class="field" for="ef-comment">Comment for the audit log{{ needsComment() ? ' (required in ' + env()!.name + ')' : '' }}</label>
+          <input id="ef-comment" [(ngModel)]="comment" [class.invalid]="errorsFor('comment').length > 0"
+            [placeholder]="needsComment() ? 'Why this change?' : 'Optional'">
+          @for (e of errorsFor('comment'); track e) { <div class="error-text">{{ e }}</div> }
+          @if (conflict()) {
+            <div class="card conflict">
+              <div>Someone else saved this flag in {{ env()!.name }} while you were editing.</div>
+              <div class="row"><button (click)="reloadKeepingEdits()">Load their version, keep my edits</button><button class="ghost" (click)="discard()">Discard mine</button></div>
+            </div>
+          }
+          <div class="row">
+            <button class="ghost" (click)="discard()">Discard</button>
+            <span class="spacer"></span>
+            <button class="primary" (click)="save()" [disabled]="saving() || !state.canEdit() || conflict()">
+              {{ saving() ? 'Saving…' : 'Save to ' + env()!.name }}
+            </button>
+          </div>
+        }
+      </section>
+    </aside>
+  </div>
+}
