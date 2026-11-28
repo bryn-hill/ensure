@@ -6,6 +6,9 @@
     "paths": {
       "@ensure/core": [
         "./dist/core"
+      ],
+      "@ensure/bug-reporter": [
+        "./dist/bug-reporter"
       ]
     },
     "strict": true,
