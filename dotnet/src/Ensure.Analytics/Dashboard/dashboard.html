@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ensure analytics</title>
+<style>
+/* Enterview tokens, light theme (same as the diagnostics panel). */
+:root {
+  --brand-primary: #0d1b3d; --brand-secondary: #23376d; --brand-accent: #a5c249; --on-brand: #fff;
+  --surface-bg: #f7f9fc; --surface-card: #fff; --surface-subtle: #f3f4f9; --brand-soft: rgba(13,27,61,.06); --selected: rgba(13,27,61,.1);
+  --text-primary: #1f2937; --text-secondary: #6b7280; --border-light: #e5e7eb; --border-strong: rgba(13,27,61,.2);
+  --error-ink: #b91c1c; --error-soft: rgba(229,62,62,.1); --success-ink: #15803d; --success-soft: rgba(21,128,61,.1);
+  --warning-ink: #b45309; --warning-soft: rgba(217,119,6,.12); --info: #2a62b8; --info-soft: rgba(42,98,184,.1);
+  --font: 'Inter','Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono: 'Fira Code','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-bg); color: var(--text-primary); font: 13px/20px var(--font); }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+.mono, code { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; text-align: right; }
+.muted { color: var(--text-secondary); }
+
+header { background: var(--brand-primary); color: var(--on-brand); }
+.top { display: flex; align-items: center; gap: 12px; padding: 12px 24px; flex-wrap: wrap; }
+.logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+.logo i { width: 10px; height: 10px; border-radius: 3px; background: var(--brand-accent); }
+.privacy { margin-left: auto; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.12); }
+nav { display: flex; gap: 4px; padding: 0 16px; overflow-x: auto; }
+nav button { background: none; border: 0; color: rgba(255,255,255,.72); padding: 10px 12px; border-bottom: 3px solid transparent; font-weight: 600; white-space: nowrap; }
+nav button[aria-selected="true"] { color: #fff; border-bottom-color: var(--brand-accent); }
+
+.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 24px; background: var(--surface-card); border-bottom: 1px solid var(--border-light); }
+.filters label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.filters select { min-width: 120px; height: 32px; padding: 0 8px; border: 1px solid var(--border-light); border-radius: 8px; background: var(--surface-card); text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+main { padding: 20px 24px 48px; max-width: 1400px; margin: 0 auto; }
+.grid { display: grid; gap: 16px; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+.card { background: var(--surface-card); border: 1px solid var(--border-light); border-radius: 12px; padding: 16px; min-width: 0; }
+.card h2 { margin: 0 0 12px; font-size: 14px; font-weight: 700; }
+.card h2 small { font-weight: 400; color: var(--text-secondary); margin-left: 6px; }
+.kpi .label { color: var(--text-secondary); font-size: 12px; }
+.kpi .value { font-size: 26px; line-height: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.delta { font-size: 12px; font-weight: 600; }
+.up { color: var(--success-ink); } .down { color: var(--error-ink); }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border-light); white-space: nowrap; }
+td { padding: 8px; border-bottom: 1px solid var(--border-light); vertical-align: middle; }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--brand-soft); }
+tr.sel td { background: var(--selected); }
+.scroll { overflow-x: auto; }
+.bar { position: relative; height: 8px; border-radius: 4px; background: var(--surface-subtle); min-width: 60px; }
+.bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--brand-secondary); }
+.chip { display: inline-block; padding: 0 8px; border-radius: 999px; background: var(--surface-subtle); font-size: 11px; line-height: 20px; margin: 1px 2px 1px 0; white-space: nowrap; }
+.chip.warn { background: var(--warning-soft); color: var(--warning-ink); }
+.chip.ok { background: var(--success-soft); color: var(--success-ink); }
+.empty { padding: 32px; text-align: center; color: var(--text-secondary); }
+.btn { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface-card); font-weight: 600; }
+.btn.danger { color: var(--error-ink); border-color: var(--error-soft); }
+.btn.primary { background: var(--brand-primary); color: #fff; border-color: var(--brand-primary); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+svg.chart { width: 100%; height: 180px; display: block; }
+svg.chart text { font: 11px var(--font); fill: var(--text-secondary); }
+.legend { display: flex; gap: 12px; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.heatwrap { position: relative; border: 1px solid var(--border-light); border-radius: 8px; background: repeating-linear-gradient(0deg, var(--surface-subtle) 0 1px, transparent 1px 100px), var(--surface-card); overflow: hidden; }
+.heatwrap canvas { display: block; width: 100%; }
+.note { font-size: 12px; color: var(--text-secondary); background: var(--info-soft); border-radius: 8px; padding: 8px 12px; }
+@media (max-width: 640px) { .top, .filters, main { padding-left: 16px; padding-right: 16px; } .two { grid-template-columns: 1fr; } }
+.ms { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.good { color: var(--success-ink); } .meh { color: var(--warning-ink); } .bad { color: var(--error-ink); }
+.sev { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; cursor: pointer; }
+.sev.error { background: var(--error-soft); } .sev.warning { background: var(--warning-soft); } .sev.info { background: var(--info-soft); }
+.sev b { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; min-width: 64px; }
+.filterchip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--selected); font-weight: 600; font-size: 12px; }
+.filterchip button { border: 0; background: none; font-size: 14px; line-height: 1; padding: 2px 6px; }
+.timings { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.timings div { background: var(--surface-subtle); border-radius: 8px; padding: 6px 10px; }
+.timings small { display: block; color: var(--text-secondary); font-size: 11px; }
+.timings span { font-weight: 700; font-variant-numeric: tabular-nums; }
+table.net { font-size: 12px; table-layout: fixed; min-width: 980px; }
+table.net td { padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.net tr.netrow { cursor: pointer; } table.net tr.netrow:hover td { background: var(--brand-soft); }
+table.net tr.hl td { background: var(--warning-soft); }
+table.net tr.err td.name, table.net tr.err td.st { color: var(--error-ink); }
+.wf { position: relative; height: 14px; }
+.wf .seg { position: absolute; top: 3px; height: 8px; }
+.wf .mark { position: absolute; top: -4px; bottom: -4px; width: 1px; }
+.netdetail td { background: var(--surface-subtle); white-space: normal !important; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 16px; font-size: 12px; }
+.kv dt { color: var(--text-secondary); } .kv dd { margin: 0; font-family: var(--mono); word-break: break-all; }
+.legend.wf-legend i { height: 8px; }
+.seg-blocked { background: #c3c8d4; } .seg-dns { background: #2a9d8f; } .seg-connect { background: #e9a23b; } .seg-tls { background: #8e6bd1; }
+.seg-wait { background: #6aa84f; } .seg-receive { background: #2a62b8; } .seg-plain { background: var(--brand-secondary); } .seg-cached { background: #9aa3b5; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="logo"><i></i>Ensure analytics</div>
+    <span class="privacy" id="privacy"></span>
+  </div>
+  <nav role="tablist" id="tabs"></nav>
+</header>
+<div class="filters" id="filters"></div>
+<main id="view"><div class="empty">Loading…</div></main>
+
+<script>
+const API = '__ENSURE_API_BASE__';
+const TABS = [['overview', 'Overview'], ['features', 'Features'], ['pages', 'Pages'], ['heatmaps', 'Heatmaps'], ['performance', 'Performance'], ['users', 'Users']];
+const state = { tab: 'overview', days: '30', app: '', environment: '', role: '', variant: '', device: '', feature: null, route: null, facets: null, user: null, userLabel: null, perfRoute: null, hint: null, session: null, load: null };
+try { Object.assign(state, JSON.parse(localStorage.getItem('ensure-analytics') || '{}'), { feature: null, facets: null }); } catch {}
+const hash = new URLSearchParams(location.hash.slice(1));
+if (hash.get('tab')) state.tab = hash.get('tab');
+if (hash.get('route')) state.route = hash.get('route');
+if (hash.get('load')) { state.tab = 'performance'; state.load = Number(hash.get('load')); }
+
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => (n ?? 0).toLocaleString();
+const pct = (n) => Math.round((n ?? 0) * 100) + '%';
+
+function query(extra = {}) {
+  const to = new Date(); const from = new Date(Date.now() - (Number(state.days) - 1) * 864e5);
+  const p = new URLSearchParams({ from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) });
+  for (const k of ['app', 'environment', 'role', 'variant', 'device']) if (state[k]) p.set(k, state[k]);
+  for (const [k, v] of Object.entries(extra)) p.set(k, v);
+  return p.toString();
+}
+async function get(path, extra) {
+  const r = await fetch(`${API}${path}?${query(extra)}`, { credentials: 'same-origin' });
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+}
+function save() {
+  const { tab, days, app, environment, role, variant, device } = state;
+  try { localStorage.setItem('ensure-analytics', JSON.stringify({ tab, days, app, environment, role, variant, device })); } catch {}
+}
+
+function renderTabs() {
+  $('#tabs').innerHTML = TABS.map(([k, label]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${label}</button>`).join('');
+}
+$('#tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  state.tab = b.dataset.tab; state.feature = null; state.load = null; save(); renderTabs(); load();
+});
+
+function renderFilters() {
+  const f = state.facets || { apps: [], environments: [], roles: [], variants: [] };
+  const sel = (key, label, options, any = 'All') => `<label>${label}<select data-f="${key}"><option value="">${any}</option>${options.map((o) => {
+    const [v, t] = Array.isArray(o) ? o : [o, o];
+    return `<option value="${esc(v)}" ${state[key] === v ? 'selected' : ''}>${esc(t)}</option>`;
+  }).join('')}</select></label>`;
+  $('#filters').innerHTML =
+    `<label>Period<select data-f="days">${[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days']].map(([v, t]) => `<option value="${v}" ${state.days === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` +
+    sel('app', 'App', f.apps) + sel('environment', 'Environment', f.environments) + sel('role', 'Role', f.roles, 'All roles') +
+    sel('variant', 'Flag value', f.variants, 'Any') + sel('device', 'Device', ['desktop', 'tablet', 'mobile'], 'All devices');
+  $('#privacy').textContent = f.anonymized ? 'Anonymised: no names stored' : 'Named users (internal)';
+}
+$('#filters').addEventListener('change', (e) => {
+  const k = e.target.dataset.f; if (!k) return;
+  state[k] = e.target.value; save(); load();
+});
+
+async function load() {
+  const view = $('#view');
+  try {
+    state.facets = await get('/facets'); renderFilters();
+    view.innerHTML = '<div class="empty">Loading…</div>';
+    await ({ overview, features, pages, heatmaps, performance: perf, users })[state.tab]?.(view);
+  } catch (err) {
+    view.innerHTML = `<div class="empty">Could not load analytics: ${esc(err.message)}</div>`;
+  }
+}
+
+/* ---------- charts ---------- */
+function lineChart(points, series) {
+  const W = 800, H = 180, P = { l: 36, r: 8, t: 8, b: 22 };
+  const max = Math.max(1, ...points.flatMap((p) => series.map((s) => p[s.key])));
+  const x = (i) => P.l + (points.length <= 1 ? 0 : (i * (W - P.l - P.r)) / (points.length - 1));
+  const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
+  const ticks = [0, Math.round(max / 2), max];
+  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Daily activity">`;
+  for (const t of ticks) svg += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--border-light)"/><text x="${P.l - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`;
+  const step = Math.max(1, Math.ceil(points.length / 6));
+  points.forEach((p, i) => { if (i % step === 0) svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${p.day.slice(5)}</text>`; });
+  for (const s of series) {
+    const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[s.key]).toFixed(1)}`).join('');
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  }
+  points.forEach((p, i) => { svg += `<rect x="${x(i) - 4}" y="${P.t}" width="8" height="${H - P.t - P.b}" fill="transparent"><title>${p.day}: ${series.map((s) => `${s.label} ${fmt(p[s.key])}`).join(', ')}</title></rect>`; });
+  return svg + '</svg>' + `<div class="legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join('')}</div>`;
+}
+function barTable(rows, { keyLabel, mono = false, onClick = '', max } = {}) {
+  if (!rows.length) return '<div class="empty">Nothing in this period.</div>';
+  const top = max ?? Math.max(...rows.map((r) => r.count));
+  return `<div class="scroll"><table><thead><tr><th>${keyLabel}</th><th class="num">Uses</th><th class="num">Users</th><th style="width:30%"></th></tr></thead><tbody>${rows.map((r) =>
+    `<tr ${onClick ? `class="click" data-${onClick}="${esc(r.key)}"` : ''}><td class="${mono ? 'mono' : ''}">${esc(r.key)}</td><td class="num">${fmt(r.count)}</td><td class="num">${fmt(r.users)}</td><td><div class="bar"><i style="width:${(100 * r.count) / top}%"></i></div></td></tr>`).join('')}</tbody></table></div>`;
+}
+function roleTable(rows, total) {
+  if (!rows.length) return '<div class="empty">No roles recorded.</div>';
+  return `<div class="scroll"><table><thead><tr><th>Role</th><th class="num">Users</th><th class="num">Share</th><th style="width:30%"></th></tr></thead><tbody>${rows.map((r) =>
+    `<tr><td>${esc(r.key)}</td><td class="num">${fmt(r.users)}</td><td class="num">${pct(r.users / Math.max(1, total))}</td><td><div class="bar"><i style="width:${(100 * r.users) / Math.max(1, total)}%"></i></div></td></tr>`).join('')}</tbody></table></div>`;
+}
+function delta(now, before) {
+  if (!before) return now ? '<span class="delta muted">new</span>' : '';
+  const d = Math.round(((now - before) / before) * 100);
+  return `<span class="delta ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>`;
+}
+
+/* ---------- views ---------- */
+async function overview(view) {
+  const o = await get('/overview');
+  view.innerHTML = `
+  <div class="grid kpis">
+    <div class="card kpi"><div class="label">Active users</div><div class="value">${fmt(o.activeUsers)}</div>${delta(o.activeUsers, o.previousActiveUsers)} <span class="muted" style="font-size:12px">vs previous period</span></div>
+    <div class="card kpi"><div class="label">Sessions</div><div class="value">${fmt(o.sessions)}</div></div>
+    <div class="card kpi"><div class="label">Page views</div><div class="value">${fmt(o.pageViews)}</div></div>
+    <div class="card kpi"><div class="label">Feature uses</div><div class="value">${fmt(o.featureUses)}</div></div>
+    <div class="card kpi"><div class="label">Clicks recorded</div><div class="value">${fmt(o.clicks)}</div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>Daily activity</h2>${lineChart(o.daily, [{ key: 'users', label: 'Users', color: 'var(--brand-secondary)' }, { key: 'sessions', label: 'Sessions', color: 'var(--brand-accent)' }])}</div>
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><h2>Top features</h2>${barTable(o.topFeatures, { keyLabel: 'Feature', mono: true, onClick: 'feature' })}</div>
+    <div class="card"><h2>Top pages</h2>${barTable(o.topPages, { keyLabel: 'Route', mono: true, onClick: 'route' })}</div>
+    <div class="card"><h2>Users by role</h2>${roleTable(o.roles, o.activeUsers)}</div>
+  </div>`;
+  bindDrill(view);
+}
+
+function bindDrill(view) {
+  view.querySelectorAll('[data-feature]').forEach((tr) => tr.addEventListener('click', () => { state.tab = 'features'; state.feature = tr.dataset.feature; renderTabs(); load(); }));
+  view.querySelectorAll('[data-route]').forEach((tr) => tr.addEventListener('click', () => { state.tab = 'heatmaps'; state.route = tr.dataset.route; renderTabs(); load(); }));
+}
+
+async function features(view) {
+  const rows = await get('/features');
+  if (!rows.length) { view.innerHTML = `<div class="card empty">No feature usage yet. Tag elements with <code>data-ensure-feature="orders.bulk-edit"</code> or call <code>analytics.feature('orders.bulk-edit')</code>.</div>`; return; }
+  const unused = rows.filter((r) => r.uses === 0);
+  const maxUsers = Math.max(1, ...rows.map((r) => r.users));
+  view.innerHTML = `
+  ${unused.length ? `<div class="note" style="margin-bottom:16px"><b>${unused.length} known feature${unused.length > 1 ? 's' : ''} unused</b> in this period: ${unused.map((u) => `<code>${esc(u.feature)}</code>`).join(', ')}</div>` : ''}
+  <div class="card"><h2>Feature usage <small>click a row for detail</small></h2><div class="scroll"><table>
+    <thead><tr><th>Feature</th><th class="num">Users</th><th class="num">Adoption</th><th class="num">Uses</th><th class="num">Trend</th><th>Top roles</th><th class="num">Last used</th><th style="width:16%"></th></tr></thead>
+    <tbody>${rows.map((r) => `<tr class="click ${state.feature === r.feature ? 'sel' : ''}" data-feature="${esc(r.feature)}">
+      <td class="mono">${esc(r.feature)} ${r.uses === 0 ? '<span class="chip warn">unused</span>' : ''}</td>
+      <td class="num">${fmt(r.users)}</td><td class="num">${pct(r.adoption)}</td><td class="num">${fmt(r.uses)}</td>
+      <td class="num">${delta(r.uses, r.previousUses)}</td>
+      <td>${r.topRoles.map((x) => `<span class="chip">${esc(x.key)} · ${x.users}</span>`).join('')}</td>
+      <td class="num muted">${r.lastUsed ? new Date(r.lastUsed).toLocaleDateString() : '–'}</td>
+      <td><div class="bar"><i style="width:${(100 * r.users) / maxUsers}%"></i></div></td></tr>`).join('')}</tbody></table></div></div>
+  <div id="detail"></div>`;
+  view.querySelectorAll('[data-feature]').forEach((tr) => tr.addEventListener('click', () => { state.feature = tr.dataset.feature; features(view); }));
+  if (state.feature) await featureDetail($('#detail'), state.feature);
+}
+
+async function featureDetail(el, key) {
+  const d = await get('/features/' + encodeURIComponent(key));
+  el.innerHTML = `
+  <div class="card" style="margin-top:16px"><h2><span class="mono">${esc(d.feature)}</span> <small>${fmt(d.uses)} uses by ${fmt(d.users)} users</small></h2>
+    ${lineChart(d.daily, [{ key: 'users', label: 'Users', color: 'var(--brand-secondary)' }, { key: 'events', label: 'Uses', color: 'var(--brand-accent)' }])}</div>
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><h2>By role</h2>${barTable(d.roles, { keyLabel: 'Role' })}</div>
+    <div class="card"><h2>Actions</h2>${barTable(d.actions, { keyLabel: 'Action', mono: true })}</div>
+    <div class="card"><h2>Where it's used</h2>${barTable(d.pages, { keyLabel: 'Route', mono: true, onClick: 'route' })}</div>
+    <div class="card"><h2>By flag value</h2>${barTable(d.variants, { keyLabel: 'Flag = value', mono: true })}</div>
+    <div class="card"><h2>Top users</h2>${userTable(d.topUsers, false)}</div>
+  </div>`;
+  bindDrill(el);
+}
+
+async function pages(view) {
+  const rows = await get('/pages');
+  if (!rows.length) { view.innerHTML = '<div class="card empty">No page views yet.</div>'; return; }
+  const max = Math.max(1, ...rows.map((r) => r.views));
+  view.innerHTML = `<div class="card"><h2>Pages <small>click a row for its heatmap</small></h2><div class="scroll"><table>
+    <thead><tr><th>Route</th><th class="num">Views</th><th class="num">Users</th><th class="num">Clicks</th><th class="num">Feature uses</th><th style="width:25%"></th></tr></thead>
+    <tbody>${rows.map((r) => `<tr class="click" data-route="${esc(r.route)}"><td class="mono">${esc(r.route)}</td><td class="num">${fmt(r.views)}</td><td class="num">${fmt(r.users)}</td><td class="num">${fmt(r.clicks)}</td><td class="num">${fmt(r.featureUses)}</td><td><div class="bar"><i style="width:${(100 * r.views) / max}%"></i></div></td></tr>`).join('')}</tbody></table></div></div>`;
+  bindDrill(view);
+}
+
+async function heatmaps(view) {
+  const routes = (await get('/pages')).filter((r) => r.clicks > 0);
+  if (!routes.length) { view.innerHTML = '<div class="card empty">No clicks recorded yet.</div>'; return; }
+  if (!routes.some((r) => r.route === state.route)) state.route = routes[0].route;
+  const h = await get('/heatmap', { route: state.route });
+  const canOpen = !state.route.includes(':');
+  view.innerHTML = `
+  <div class="card"><div class="row" style="justify-content:space-between">
+    <label class="row"><b>Page</b><select id="route" style="height:32px;border:1px solid var(--border-light);border-radius:8px;padding:0 8px">${routes.map((r) => `<option ${r.route === state.route ? 'selected' : ''} value="${esc(r.route)}">${esc(r.route)} (${fmt(r.clicks)} clicks)</option>`).join('')}</select></label>
+    <span class="muted">${fmt(h.clicks)} clicks · ${fmt(h.views)} views${state.device ? ' · ' + esc(state.device) : ''}</span>
+    ${canOpen ? `<a class="btn primary" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(state.route)}?ensure-heatmap=1">Open on the live page</a>` : ''}
+  </div>
+  <p class="note" style="margin:12px 0 0">No screenshots are stored, so nothing on the page can leak. For the heatmap over the real page, open it in the app and press <b>Alt+Shift+H</b>${canOpen ? ' or use the button above' : ''}. Below is where clicks landed on the page outline.</p></div>
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><h2>Click density <small>page width × scroll depth</small></h2><div class="heatwrap"><canvas id="heat"></canvas></div></div>
+    <div class="card"><h2>Most clicked elements</h2>${h.elements.length ? `<div class="scroll"><table><thead><tr><th>Element</th><th class="num">Clicks</th><th class="num">Users</th><th class="num">Share</th></tr></thead><tbody>${h.elements.slice(0, 40).map((e) => `<tr><td class="mono" style="word-break:break-all">${esc(e.element)}</td><td class="num">${fmt(e.clicks)}</td><td class="num">${fmt(e.users)}</td><td class="num">${pct(e.clicks / Math.max(1, h.clicks))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No element data.</div>'}</div>
+  </div>`;
+  $('#route').addEventListener('change', (e) => { state.route = e.target.value; heatmaps(view); });
+  drawDensity($('#heat'), h);
+}
+
+function drawDensity(canvas, h) {
+  const pts = h.points.filter((p) => p.x != null && p.y != null);
+  const pageH = Math.max(800, h.pageHeight || 0, ...pts.map((p) => p.y + 40));
+  const W = canvas.parentElement.clientWidth || 500; const H = Math.min(900, Math.round(W * (pageH / 1440)));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+  const r = Math.max(10, W / 30);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of pts) {
+    const x = p.x * W, y = (p.y / pageH) * H;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  colorize(ctx, W * dpr, H * dpr);
+}
+
+/** Turns the grey intensity map into blue → green → yellow → red. Shared idea with the in-app overlay. */
+function colorize(ctx, w, h) {
+  const img = ctx.getImageData(0, 0, w, h); const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i + 3]; if (!a) continue;
+    const t = Math.min(1, a / 200);
+    const [r, g, b] = t < 0.33 ? [42, 98 + 300 * t, 184] : t < 0.66 ? [165, 194, 73] : [229 - 40 * (1 - t), 62 + 120 * (1 - t), 62];
+    d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = Math.min(220, 60 + a);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function userTable(rows, canDelete) {
+  if (!rows.length) return '<div class="empty">No signed-in users in this period.</div>';
+  const anon = state.facets?.anonymized;
+  return `<div class="scroll"><table><thead><tr><th>${anon ? 'Anonymous id' : 'User'}</th><th>Roles</th><th class="num">Events</th><th class="num">Active days</th><th class="num">Last seen</th>${canDelete ? '<th></th>' : ''}</tr></thead><tbody>${rows.map((u) => `<tr>
+    <td>${u.displayName ? esc(u.displayName) : `<span class="mono">${esc(u.key)}</span>`}</td>
+    <td>${(u.roles || '').split('|').filter(Boolean).map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</td>
+    <td class="num">${fmt(u.events)}</td><td class="num">${fmt(u.days)}</td><td class="num muted">${new Date(u.lastSeen).toLocaleDateString()}</td>
+    ${canDelete ? `<td class="num" style="white-space:nowrap"><button class="btn" data-loads="${esc(u.key)}" data-label="${esc(u.displayName || u.key)}">Page loads</button> <button class="btn danger" data-forget="${esc(u.key)}" data-label="${esc(u.displayName || u.key)}">Delete data</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+}
+
+async function users(view) {
+  const rows = await get('/users');
+  view.innerHTML = `<div class="card"><h2>Users <small>most active first</small></h2>
+    <p class="note" style="margin:0 0 12px">${state.facets?.anonymized
+      ? 'Anonymised mode: users are stored as a keyed hash of their Entra object id and no names are kept. To erase someone, delete their row, or call DELETE /users/{object id}.'
+      : 'Names come from Entra ID sign-in. Delete data removes every event for that person (POPIA right to erasure).'}</p>
+    ${userTable(rows, true)}</div>`;
+  view.querySelectorAll('[data-loads]').forEach((b) => b.addEventListener('click', () => {
+    Object.assign(state, { tab: 'performance', user: b.dataset.loads, userLabel: b.dataset.label, perfRoute: null, hint: null, session: null, load: null });
+    renderTabs(); load();
+  }));
+  view.querySelectorAll('[data-forget]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm(`Delete all analytics data for ${b.dataset.label}? This cannot be undone.`)) return;
+    const r = await fetch(`${API}/users/${encodeURIComponent(b.dataset.forget)}`, { method: 'DELETE', credentials: 'same-origin' });
+    if (r.ok) users(view); else alert('Delete failed: ' + r.status);
+  }));
+}
+
+/* ---------- performance ---------- */
+const msText = (v) => v == null ? '–' : v >= 1000 ? (v / 1000).toFixed(2) + ' s' : Math.round(v) + ' ms';
+const speed = (v, good, ok) => v == null ? '' : v <= good ? 'good' : v <= ok ? 'meh' : 'bad';
+const bytes = (n) => !n ? '–' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' kB' : n + ' B';
+const HINT_NAMES = {
+  'slow-page': 'Slow page', 'slow-lcp': 'Late main content', 'slow-request': 'Slow call', 'failed-request': 'Failed call',
+  'slow-server': 'Slow on server', 'n-plus-one': 'N+1 queries', 'repeated-call': 'Repeated call', waterfall: 'Waterfall',
+  'large-response': 'Large response', 'not-compressed': 'Not compressed', 'many-requests': 'Many requests',
+};
+const hintChip = (code, n) => `<span class="chip ${['failed-request'].includes(code) ? 'warn' : ''}" title="${esc(code)}">${esc(HINT_NAMES[code] || code)}${n != null ? ' · ' + fmt(n) : ''}</span>`;
+
+function perfFilters() {
+  const chips = [];
+  if (state.user) chips.push(`<span class="filterchip">User: ${esc(state.userLabel || state.user)}<button data-clear="user" aria-label="Clear user">×</button></span>`);
+  if (state.session) chips.push(`<span class="filterchip">Session: <span class="mono">${esc(state.session)}</span><button data-clear="session" aria-label="Clear session">×</button></span>`);
+  if (state.perfRoute) chips.push(`<span class="filterchip">Page: <span class="mono">${esc(state.perfRoute)}</span><button data-clear="perfRoute" aria-label="Clear page">×</button></span>`);
+  if (state.hint) chips.push(`<span class="filterchip">Hint: ${esc(HINT_NAMES[state.hint] || state.hint)}<button data-clear="hint" aria-label="Clear hint">×</button></span>`);
+  return chips.length ? `<div class="row" style="margin-bottom:12px">${chips.join('')}</div>` : '';
+}
+function bindPerfFilters(view) {
+  view.querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', () => {
+    state[b.dataset.clear] = null; if (b.dataset.clear === 'user') state.userLabel = null; perf(view);
+  }));
+}
+
+async function perf(view) {
+  if (state.load) return loadDetail(view, state.load);
+  const extra = {}; if (state.user) extra.user = state.user;
+  const loadExtra = { ...extra }; if (state.perfRoute) loadExtra.route = state.perfRoute; if (state.hint) loadExtra.hint = state.hint; if (state.session) loadExtra.session = state.session;
+  const [sum, loads] = await Promise.all([get('/performance', extra), get('/performance/loads', loadExtra)]);
+  if (!sum.loads && !loads.length) { view.innerHTML = perfFilters() + '<div class="card empty">No page loads recorded yet. They arrive a second or two after a page finishes loading.</div>'; bindPerfFilters(view); return; }
+  const maxP75 = Math.max(1, ...sum.routes.map((r) => r.p95));
+  view.innerHTML = `${perfFilters()}
+  <div class="grid kpis">
+    <div class="card kpi"><div class="label">Page loads</div><div class="value">${fmt(sum.loads)}</div></div>
+    <div class="card kpi"><div class="label">Median load</div><div class="value ${speed(sum.p50, 1000, 3000)}">${msText(sum.p50)}</div></div>
+    <div class="card kpi"><div class="label">75th percentile</div><div class="value ${speed(sum.p75, 1000, 3000)}">${msText(sum.p75)}</div></div>
+    <div class="card kpi"><div class="label">95th percentile</div><div class="value ${speed(sum.p95, 1000, 3000)}">${msText(sum.p95)}</div></div>
+    <div class="card kpi"><div class="label">LCP (p75)</div><div class="value ${speed(sum.lcpP75, 2500, 4000)}">${msText(sum.lcpP75)}</div></div>
+  </div>
+  ${sum.hints.length ? `<div class="card" style="margin-top:16px"><h2>Hints <small>click one to see the loads it came from</small></h2><div class="row">${sum.hints.map((h) => `<button class="btn" data-hint="${esc(h.key)}" style="height:auto;padding:2px 10px">${esc(HINT_NAMES[h.key] || h.key)} · ${fmt(h.count)}</button>`).join('')}</div></div>` : ''}
+  <div class="card" style="margin-top:16px"><h2>Speed by page <small>load time until ready and the network went quiet</small></h2><div class="scroll"><table>
+    <thead><tr><th>Route</th><th class="num">Loads</th><th class="num">Median</th><th class="num">p75</th><th class="num">p95</th><th class="num">LCP p75</th><th class="num">Requests</th><th class="num">Size</th><th class="num">With errors</th><th>Hints</th><th style="width:12%"></th></tr></thead>
+    <tbody>${sum.routes.map((r) => `<tr class="click ${state.perfRoute === r.route ? 'sel' : ''}" data-proute="${esc(r.route)}">
+      <td class="mono">${esc(r.route)}</td><td class="num">${fmt(r.loads)}</td>
+      <td class="ms ${speed(r.p50, 1000, 3000)}">${msText(r.p50)}</td><td class="ms ${speed(r.p75, 1000, 3000)}">${msText(r.p75)}</td><td class="ms ${speed(r.p95, 1000, 3000)}">${msText(r.p95)}</td>
+      <td class="ms ${speed(r.lcpP75, 2500, 4000)}">${msText(r.lcpP75)}</td><td class="num">${r.avgRequests}</td><td class="num">${bytes(r.avgBytes)}</td><td class="num">${fmt(r.failedLoads)}</td>
+      <td>${r.hints.slice(0, 3).map((h) => hintChip(h.key, h.count)).join('')}</td>
+      <td><div class="bar"><i style="width:${(100 * r.p75) / maxP75}%;background:${r.p75 > 3000 ? 'var(--error-ink)' : r.p75 > 1000 ? 'var(--warning-ink)' : 'var(--brand-secondary)'}"></i></div></td></tr>`).join('')}</tbody></table></div></div>
+  <div class="card" style="margin-top:16px" id="loadlist"><h2>Page loads <small>newest first, click one for its network tab</small></h2>${loadTable(loads)}</div>`;
+  view.querySelector('[data-moreloads]')?.addEventListener('click', () => {
+    view.querySelector('#loadlist').innerHTML = `<h2>Page loads <small>newest first, click one for its network tab</small></h2>${loadTable(loads, true)}`;
+    bindLoadRows(view);
+  });
+  bindPerfFilters(view);
+  view.querySelectorAll('[data-hint]').forEach((b) => b.addEventListener('click', () => { state.hint = b.dataset.hint; perf(view); }));
+  view.querySelectorAll('[data-proute]').forEach((tr) => tr.addEventListener('click', () => { state.perfRoute = state.perfRoute === tr.dataset.proute ? null : tr.dataset.proute; perf(view); }));
+  bindLoadRows(view);
+}
+
+function loadTable(loads, all = false) {
+  if (!loads.length) return '<div class="empty">No loads match.</div>';
+  const more = !all && loads.length > 50 ? loads.length - 50 : 0;
+  if (more) loads = loads.slice(0, 50);
+  const anon = state.facets?.anonymized;
+  return `<div class="scroll"><table><thead><tr><th>When</th><th>${anon ? 'User id' : 'User'}</th><th>Route</th><th>Type</th><th class="num">Load</th><th class="num">TTFB</th><th class="num">LCP</th><th class="num">Requests</th><th class="num">Size</th><th>Hints</th></tr></thead><tbody>${loads.map((l) => `<tr class="click" data-load="${l.id}">
+    <td class="muted" style="white-space:nowrap">${new Date(l.at).toLocaleString()}</td>
+    <td>${l.displayName ? esc(l.displayName) : l.userKey ? `<span class="mono">${esc(l.userKey.slice(0, 16))}</span>` : '<span class="muted">signed out</span>'}</td>
+    <td class="mono">${esc(l.route)}</td><td>${l.kind === 'load' ? 'Full load' : 'In-app'}${l.device && l.device !== 'desktop' ? ` <span class="chip">${esc(l.device)}</span>` : ''}</td>
+    <td class="ms ${speed(l.durationMs, 1000, 3000)}">${msText(l.durationMs)}${l.truncated ? ' <span class="muted" title="Stopped watching before the network went quiet">+</span>' : ''}</td>
+    <td class="ms">${msText(l.ttfbMs)}</td><td class="ms ${speed(l.lcpMs, 2500, 4000)}">${msText(l.lcpMs)}</td>
+    <td class="num">${fmt(l.requestCount)}${l.failedRequestCount ? ` <span class="bad">(${l.failedRequestCount} failed)</span>` : ''}</td><td class="num">${bytes(l.transferBytes)}</td>
+    <td>${l.hints.slice(0, 3).map((h) => hintChip(h)).join('')}</td></tr>`).join('')}</tbody></table></div>${more ? `<div class="row" style="margin-top:8px"><button class="btn" data-moreloads>Show ${more} more</button><span class="muted">Filter by page, user or hint to narrow it down.</span></div>` : ''}`;
+}
+function bindLoadRows(view) {
+  view.querySelectorAll('[data-load]').forEach((tr) => tr.addEventListener('click', () => { state.load = Number(tr.dataset.load); history.replaceState(null, '', '#load=' + state.load); perf(view); }));
+}
+
+const TYPE_GROUPS = [['all', 'All'], ['api', 'Fetch/XHR'], ['document', 'Doc'], ['script', 'JS'], ['css', 'CSS'], ['img', 'Img'], ['font', 'Font'], ['other', 'Other']];
+function typeGroup(t) {
+  if (t === 'fetch' || t === 'xmlhttprequest') return 'api';
+  if (t === 'document' || t === 'script' || t === 'font') return t;
+  if (t === 'css' || t === 'link') return 'css';
+  if (t === 'img' || t === 'image') return 'img';
+  return 'other';
+}
+function shortName(url) {
+  const path = url.replace(/^https?:\/\/[^/]+/, '') || '/';
+  const last = path.split('/').filter(Boolean).at(-1) || path;
+  return { last, path, host: (url.match(/^https?:\/\/([^/]+)/) || [])[1] };
+}
+
+async function loadDetail(view, id) {
+  const d = await get(`/performance/loads/${id}`).catch(() => null);
+  if (!d) { view.innerHTML = '<div class="card empty">That page load no longer exists (it may be past retention).</div>'; return; }
+  const l = d.load; const reqs = d.requests;
+  const total = Math.max(1, l.durationMs, ...reqs.map((x) => x.request.start + x.request.duration));
+  const ui = { group: 'all', text: '', open: null, highlight: [] };
+  const who = l.displayName || (l.userKey ? l.userKey.slice(0, 16) : 'signed out');
+
+  const markers = [['DOMContentLoaded', d.domContentLoadedMs, '#2a62b8'], ['Load', d.loadEventMs, '#e53e3e'], ['LCP', l.lcpMs, '#15803d']].filter((m) => m[1] != null);
+  function bar(r) {
+    const left = (100 * r.start) / total; const width = Math.max(0.3, (100 * r.duration) / total);
+    const parts = [['blocked', r.blocked], ['dns', r.dns], ['connect', r.connect && r.tls ? r.connect - r.tls : r.connect], ['tls', r.tls], ['wait', r.wait], ['receive', r.receive]].filter((x) => x[1] > 0);
+    const sum = parts.reduce((a, x) => a + x[1], 0);
+    let segs;
+    if (r.cached) segs = `<span class="seg seg-cached" style="left:${left}%;width:${width}%" title="From cache"></span>`;
+    else if (!parts.length || sum <= 0) segs = `<span class="seg seg-plain" style="left:${left}%;width:${width}%"></span>`;
+    else {
+      let at = r.start + Math.max(0, r.duration - sum); segs = '';
+      for (const [k, v] of parts) { segs += `<span class="seg seg-${k}" style="left:${(100 * at) / total}%;width:${Math.max(0.15, (100 * v) / total)}%" title="${k} ${msText(v)}"></span>`; at += v; }
+      if (r.duration > sum + 1) segs = `<span class="seg seg-blocked" style="left:${left}%;width:${(100 * (r.duration - sum)) / total}%" title="queued ${msText(r.duration - sum)}"></span>` + segs;
+    }
+    return `<div class="wf">${segs}${markers.map((m) => `<span class="mark" style="left:${(100 * m[1]) / total}%;background:${m[2]}"></span>`).join('')}</div>`;
+  }
+  function detailRow(x, i) {
+    const r = x.request; const s = x.server;
+    const items = [['URL', r.url], ['Type', r.type], ['Protocol', r.protocol], ['Started', msText(r.start)], ['Total', msText(r.duration)],
+      ['Queued / blocked', r.blocked != null ? msText(r.blocked) : null], ['DNS', r.dns != null ? msText(r.dns) : null], ['Connect', r.connect != null ? msText(r.connect) : null],
+      ['TLS', r.tls != null ? msText(r.tls) : null], ['Waiting (TTFB)', r.wait != null ? msText(r.wait) : null], ['Content download', r.receive != null ? msText(r.receive) : null],
+      ['Transferred', r.transferSize != null ? bytes(r.transferSize) : null], ['Resource size', r.decodedSize != null ? bytes(r.decodedSize) : null], ['Cached', r.cached ? 'yes' : null],
+      ['Trace id', r.traceId], ['Span id', r.spanId], ['Server-Timing', r.serverMs != null ? msText(r.serverMs) : null]].filter((x) => x[1] != null && x[1] !== '');
+    const server = s ? `<h3 style="margin:12px 0 4px;font-size:12px">On the server</h3><dl class="kv">
+      <dt>Endpoint</dt><dd>${esc(s.route)}</dd><dt>Status</dt><dd>${s.status}</dd><dt>Time on server</dt><dd>${msText(s.durationMs)}</dd>
+      <dt>Database</dt><dd>${s.dbCount} queries, ${msText(s.dbMs)}${s.dbCount ? `, slowest ${msText(s.slowestDbMs)}` : ''}${s.repeatedDbMax > 1 ? `, same query up to ${s.repeatedDbMax}×` : ''}</dd>
+      <dt>Outbound calls</dt><dd>${s.httpOutCount ? `${s.httpOutCount}, ${msText(s.httpOutMs)}` : 'none'}</dd></dl>` : (r.traceId ? '<p class="muted" style="margin:8px 0 0">No server timing for this call (add app.UseEnsureAnalytics() on the .NET side).</p>' : '');
+    return `<tr class="netdetail"><td colspan="9"><dl class="kv">${items.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${server}
+      ${r.traceId ? `<p style="margin:8px 0 0"><a href="#" data-copy="${esc(r.traceId)}">Copy trace id</a> <span class="muted">to find it in the diagnostics panel or your tracing tool.</span></p>` : ''}</td></tr>`;
+  }
+  function table() {
+    const rows = reqs.map((x, i) => ({ x, i })).filter(({ x }) => (ui.group === 'all' || typeGroup(x.request.type) === ui.group) && (!ui.text || x.request.url.toLowerCase().includes(ui.text)));
+    return `<table class="net"><colgroup><col style="width:30%"><col style="width:6%"><col style="width:6%"><col style="width:9%"><col style="width:8%"><col style="width:7%"><col style="width:9%"><col style="width:25%"></colgroup>
+      <thead><tr><th>Name</th><th>Method</th><th>Status</th><th>Type</th><th class="num">Size</th><th class="num">Time</th><th class="num">Server</th><th>Waterfall</th></tr></thead>
+      <tbody>${rows.map(({ x, i }) => { const r = x.request; const n = shortName(r.url); const failed = r.failed || r.status >= 400;
+        return `<tr class="netrow ${failed ? 'err' : ''} ${ui.highlight.includes(i) ? 'hl' : ''}" data-req="${i}" id="req-${i}">
+          <td class="name" title="${esc(r.url)}"><span class="mono">${esc(n.last)}</span> <span class="muted">${esc(n.host || '')}${esc(n.path.slice(0, n.path.length - n.last.length))}</span></td>
+          <td>${esc(r.method)}</td><td class="st">${r.status ?? (r.failed ? 'failed' : '–')}</td><td>${esc(r.type)}</td>
+          <td class="num">${r.cached ? '<span class="muted">cache</span>' : bytes(r.transferSize)}</td><td class="ms">${msText(r.duration)}</td>
+          <td class="ms">${x.server ? `${msText(x.server.durationMs)}${x.server.dbCount ? ` <span class="muted">· ${x.server.dbCount} db</span>` : ''}` : r.serverMs != null ? msText(r.serverMs) : '<span class="muted">–</span>'}</td>
+          <td>${bar(r)}</td></tr>${ui.open === i ? detailRow(x, i) : ''}`; }).join('')}</tbody></table>`;
+  }
+  function render() {
+    const transferred = reqs.reduce((a, x) => a + (x.request.transferSize || 0), 0);
+    view.innerHTML = `
+    <div class="row" style="margin-bottom:12px"><button class="btn" data-back>← All page loads</button>
+      ${l.sessionId ? `<button class="btn" data-session>Other loads in this session</button>` : ''}
+      ${l.userKey ? `<button class="btn" data-user>All loads by ${esc(who)}</button>` : ''}
+      <button class="btn primary" data-har>Download HAR</button></div>
+    <div class="card"><h2><span class="mono">${esc(l.route)}</span> <small>${l.kind === 'load' ? 'Full page load' : 'In-app navigation'} · ${esc(who)} · ${new Date(l.at).toLocaleString()} · ${esc(l.device || '')}${d.release ? ' · release ' + esc(d.release) : ''}</small></h2>
+      <div class="timings">
+        <div><small>Load (settled)</small><span class="${speed(l.durationMs, 1000, 3000)}">${msText(l.durationMs)}</span></div>
+        <div><small>TTFB</small><span>${msText(l.ttfbMs)}</span></div><div><small>FCP</small><span>${msText(l.fcpMs)}</span></div>
+        <div><small>LCP</small><span class="${speed(l.lcpMs, 2500, 4000)}">${msText(l.lcpMs)}</span></div>
+        <div><small>DOMContentLoaded</small><span>${msText(d.domContentLoadedMs)}</span></div><div><small>Load event</small><span>${msText(d.loadEventMs)}</span></div>
+        <div><small>Requests</small><span>${fmt(reqs.length)}</span></div><div><small>Transferred</small><span>${bytes(transferred)}</span></div>
+      </div>
+      ${(d.roles || d.variants) ? `<p class="muted" style="margin:10px 0 0;font-size:12px">${(d.roles || '').split('|').filter(Boolean).map((r) => `<span class="chip">${esc(r)}</span>`).join('')} ${(d.variants || '').split('|').filter(Boolean).map((v) => `<span class="chip mono">${esc(v)}</span>`).join('')}</p>` : ''}
+    </div>
+    ${d.hints.length ? `<div class="card" style="margin-top:16px"><h2>Hints <small>click one to highlight the calls</small></h2>${d.hints.map((h, k) => `<div class="sev ${h.severity}" data-hintrow="${k}"><b>${esc(h.severity)}</b><span>${esc(h.message)}</span></div>`).join('')}</div>` : ''}
+    <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Network <small>${fmt(reqs.length)} requests · click a row for details</small></h2>
+      <div class="row"><input id="netfilter" placeholder="Filter" value="${esc(ui.text)}" style="height:28px;border:1px solid var(--border-light);border-radius:8px;padding:0 8px">
+      ${TYPE_GROUPS.map(([k, t]) => `<button class="btn" data-group="${k}" style="height:28px;${ui.group === k ? 'background:var(--selected)' : ''}">${t}</button>`).join('')}</div></div>
+      <div class="legend wf-legend" style="margin-bottom:6px">${[['blocked', 'Queued'], ['dns', 'DNS'], ['connect', 'Connect'], ['tls', 'TLS'], ['wait', 'Waiting'], ['receive', 'Download']].map(([k, t]) => `<span><i class="seg-${k}"></i>${t}</span>`).join('')}
+        ${markers.map((m) => `<span><i style="background:${m[2]};width:2px;height:10px"></i>${m[0]} ${msText(m[1])}</span>`).join('')}</div>
+      <div class="scroll" id="nettable">${table()}</div>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">No headers, bodies or query strings are recorded; ids in URLs show as :id. Cross-origin files without Timing-Allow-Origin have no size or phase breakdown, as in DevTools.</p>
+    </div>`;
+    const net = view.querySelector('#nettable');
+    const rebind = () => {
+      net.querySelectorAll('[data-req]').forEach((tr) => tr.addEventListener('click', () => { const i = Number(tr.dataset.req); ui.open = ui.open === i ? null : i; net.innerHTML = table(); rebind(); }));
+      net.querySelectorAll('[data-copy]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); navigator.clipboard?.writeText(a.dataset.copy); a.textContent = 'Copied'; }));
+    };
+    rebind();
+    view.querySelector('#netfilter').addEventListener('input', (e) => { ui.text = e.target.value.toLowerCase(); net.innerHTML = table(); rebind(); });
+    view.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => { ui.group = b.dataset.group; render(); }));
+    view.querySelectorAll('[data-hintrow]').forEach((el) => el.addEventListener('click', () => {
+      const h = d.hints[Number(el.dataset.hintrow)];
+      ui.highlight = h.related || (h.request != null ? [h.request] : []); ui.group = 'all'; ui.open = h.request ?? null;
+      net.innerHTML = table(); rebind();
+      if (h.request != null) view.querySelector('#req-' + h.request)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }));
+    view.querySelector('[data-back]').addEventListener('click', () => { state.load = null; history.replaceState(null, '', '#'); perf(view); });
+    view.querySelector('[data-session]')?.addEventListener('click', () => { Object.assign(state, { load: null, session: l.sessionId, perfRoute: null, hint: null }); history.replaceState(null, '', '#'); perf(view); });
+    view.querySelector('[data-user]')?.addEventListener('click', () => { Object.assign(state, { load: null, user: l.userKey, userLabel: who, session: null, perfRoute: null, hint: null }); history.replaceState(null, '', '#'); perf(view); });
+    view.querySelector('[data-har]').addEventListener('click', () => downloadHar(d));
+  }
+  render();
+}
+
+/** HAR 1.2, so the load can be opened in the browser's own DevTools (Network tab, Import HAR). */
+function downloadHar(d) {
+  const l = d.load; const at = new Date(l.at).getTime();
+  const mime = { document: 'text/html', script: 'application/javascript', css: 'text/css', link: 'text/css', fetch: 'application/json', xmlhttprequest: 'application/json', img: 'image/*', image: 'image/*', font: 'font/woff2' };
+  const abs = (u) => /^https?:/.test(u) ? u : location.origin + u;
+  const t = (v) => (v == null ? -1 : Math.round(v * 10) / 10);
+  const har = { log: {
+    version: '1.2', creator: { name: 'Ensure analytics', version: '0.1' },
+    pages: [{ startedDateTime: new Date(at).toISOString(), id: 'page_1', title: `${l.route} (${l.displayName || l.userKey || 'signed out'})`,
+      pageTimings: { onContentLoad: t(d.domContentLoadedMs), onLoad: t(d.loadEventMs ?? l.durationMs) } }],
+    entries: d.requests.map(({ request: r, server: s }) => {
+      const known = [r.blocked, r.dns, r.connect, r.wait, r.receive].reduce((a, v) => a + (v > 0 ? v : 0), 0);
+      return {
+        pageref: 'page_1', startedDateTime: new Date(at + r.start).toISOString(), time: r.duration,
+        request: { method: r.method, url: abs(r.url), httpVersion: r.protocol || '', headers: [], queryString: [], cookies: [], headersSize: -1, bodySize: -1 },
+        response: { status: r.status || 0, statusText: '', httpVersion: r.protocol || '', headers: [], cookies: [], redirectURL: '', headersSize: -1,
+          bodySize: r.encodedSize ?? -1, _transferSize: r.transferSize ?? 0, content: { size: r.decodedSize ?? 0, mimeType: mime[r.type] || 'application/octet-stream' } },
+        cache: {}, serverIPAddress: '',
+        timings: { blocked: t(r.blocked ?? (known ? Math.max(0, r.duration - known) : null)), dns: t(r.dns), connect: t(r.connect), ssl: t(r.tls), send: 0, wait: t(r.wait ?? (known ? null : r.duration)), receive: t(r.receive ?? (known ? null : 0)) },
+        _resourceType: r.type, _fromCache: r.cached ? 'disk' : undefined, _traceId: r.traceId, _spanId: r.spanId,
+        _server: s ? { endpoint: s.route, ms: s.durationMs, dbQueries: s.dbCount, dbMs: s.dbMs, repeatedQueryMax: s.repeatedDbMax } : undefined,
+      };
+    }),
+  } };
+  const blob = new Blob([JSON.stringify(har, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `page-load-${l.id}${l.route.replace(/[^a-z0-9]+/gi, '-')}.har`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+renderTabs(); renderFilters(); load();
+</script>
+</body>
+</html>

@@ -8,12 +8,13 @@ Standalone developer tools for Angular apps with a .NET backend, sharing one cor
 | Developer diagnostics panel | `@ensure/diagnostics` | `Ensure.Diagnostics` |
 | Feature flags and A/B tests | `@ensure/flags` | `Ensure.Flags` |
 | Bug reporter | `@ensure/bug-reporter` | `Ensure.BugReports` |
+| Internal analytics: feature usage and heatmaps ([guide](docs/analytics/README.md)) | `@ensure/analytics` | `Ensure.Analytics` |
 
 `CONTRACT.md` describes the shared core API every tool builds on.
 
 ## Try it
 
-The playground wires all three tools into one Angular + .NET app: `docker compose up --build` (or `npm ci && npm run playground`), then open http://localhost:5100. See [samples/playground/README.md](samples/playground/README.md) for what to try.
+The playground wires all the tools into one Angular + .NET app: `docker compose up --build` (or `npm ci && npm run playground`), then open http://localhost:5100. See [samples/playground/README.md](samples/playground/README.md) for what to try.
 
 ## Versions
 

@@ -8,8 +8,9 @@ packages/core           -> @ensure/core
 packages/diagnostics    -> @ensure/diagnostics
 packages/flags          -> @ensure/flags
 packages/bug-reporter   -> @ensure/bug-reporter
+packages/analytics      -> @ensure/analytics
 dotnet/Ensure.sln
-dotnet/src/Ensure.Core, Ensure.Diagnostics, Ensure.Flags, Ensure.BugReports
+dotnet/src/Ensure.Core, Ensure.Diagnostics, Ensure.Flags, Ensure.BugReports, Ensure.Analytics
 dotnet/tests/<Project>.Tests
 ```
 
@@ -60,7 +61,7 @@ public static class EnsureHeaders {
 }
 ```
 
-Tools add `ensure.AddDiagnostics()`, `ensure.AddFlags()`, `ensure.AddBugReports()` as extensions on IEnsureBuilder,
+Tools add `ensure.AddDiagnostics()`, `ensure.AddFlags()`, `ensure.AddBugReports()`, `ensure.AddAnalytics()` as extensions on IEnsureBuilder,
 each calling `AddEndpointModule<...>()`. Middleware stays per tool (`app.UseEnsureDiagnostics()` etc).
 
 ## Angular: `@ensure/core`
@@ -80,7 +81,7 @@ export const ENSURE_CONFIG: InjectionToken<Required<Pick<EnsureConfig,'appName'|
 
 export interface EnsureFeature { kind: string; providers: (Provider | EnvironmentProviders)[] }
 export function provideEnsure(config: EnsureConfig, ...features: EnsureFeature[]): EnvironmentProviders;
-// tools export withDiagnostics(), withFlags(), withBugReporter() returning EnsureFeature
+// tools export withDiagnostics(), withFlags(), withBugReporter(), withAnalytics() returning EnsureFeature
 
 export const ensureInterceptor: HttpInterceptorFn;
 // app adds provideHttpClient(withInterceptors([ensureInterceptor])); it stamps W3C traceparent,

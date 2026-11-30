@@ -8,7 +8,7 @@ RUN npm ci --no-audit --no-fund
 COPY angular.json tsconfig.json ./
 COPY packages ./packages
 COPY samples/playground ./samples/playground
-RUN npx ng build core && npx ng build diagnostics && npx ng build flags && npx ng build bug-reporter \
+RUN npx ng build core && npx ng build diagnostics && npx ng build flags && npx ng build bug-reporter && npx ng build analytics \
  && npx ng build playground && npx ng build flags-admin --configuration playground
 
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS api

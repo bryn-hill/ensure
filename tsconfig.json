@@ -13,6 +13,9 @@
       "@ensure/diagnostics": [
         "./dist/diagnostics"
       ],
+      "@ensure/analytics": [
+        "./dist/analytics"
+      ],
       "@ensure/bug-reporter": [
         "./dist/bug-reporter"
       ]

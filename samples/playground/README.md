@@ -29,6 +29,8 @@ proxied to the host on 5100).
 | http://localhost:5100 | The playground page |
 | http://localhost:5100/flags-admin/ | Flags admin: flags, segments, experiments and results, audit log |
 | http://localhost:5100/_ensure/bug-reports/dashboard | Bug report triage dashboard |
+| http://localhost:5100/_ensure/analytics/dashboard | Analytics: feature usage by role, pages, heatmaps, users |
+| Alt Shift H on the page | Click heatmap over the live page |
 | Ctrl Shift D on the page | Diagnostics panel |
 | Ctrl Shift B on the page | Bug reporter |
 
@@ -54,14 +56,20 @@ in the `playground-data` volume with Docker. Delete it to start fresh; the flags
 6. **Bug reports.** Press "Convert currency (503)" or "Throw an error", then "Report a bug". Text in the screenshot
    is scrambled and the payout account is blocked out before anything leaves the browser. Annotate, send, and open
    the dashboard: the report has the console, failed request, error, and the flags and experiment you had.
+7. **Analytics.** The host seeds 30 days of usage and page loads by six demo users. The Performance tab shows page speed, every load per user, and each load's network tab with the server's database queries (try a demo load with the N+1 hint), plus Download HAR. Click a few buttons, then press Alt Shift H:
+   the heatmap is drawn over the real page, with click counts on the most-used buttons. Open the
+   [analytics dashboard](http://localhost:5100/_ensure/analytics/dashboard): Features shows adoption by role and
+   lists `reports.export` as unused; pick a feature for its trend, roles and the A/B variant split. Start the host with
+   `Playground__AnonymizeAnalytics=true` to see anonymised mode (names gone, ids hashed).
 
 ## What's in it
 
 | Piece | Where |
 | --- | --- |
-| .NET host | `dotnet/samples/Ensure.Playground`: `Ensure.Diagnostics`, `Ensure.BugReports`, `Ensure.Flags` (the flags service, in-process) and `Ensure.Flags.Client` (the .NET SDK, pointed at itself), plus a small shop API |
-| Angular page | `samples/playground`: `provideEnsure(withDiagnostics(), withFlags(), withBugReporter())` |
+| .NET host | `dotnet/samples/Ensure.Playground`: `Ensure.Diagnostics`, `Ensure.BugReports`, `Ensure.Flags` (the flags service, in-process) and `Ensure.Flags.Client` (the .NET SDK, pointed at itself), `Ensure.Analytics`, plus a small shop API |
+| Angular page | `samples/playground`: `provideEnsure(withDiagnostics(), withFlags(), withBugReporter(), withAnalytics())` |
 | Flags seed | `PlaygroundFlags.cs`: project `playground`, five flags, the `checkout-button` experiment, fixed local SDK keys |
+| Analytics seed | `PlaygroundAnalytics.cs`: 30 days of demo usage the first time the analytics database is empty |
 | Sign-in | `DevEntraHandler` signs everyone in as one developer with Entra-style claims, standing in for Microsoft.Identity.Web |
 
 The SDK keys are fixed so nothing needs configuring. That is fine for a local playground and nowhere else.
