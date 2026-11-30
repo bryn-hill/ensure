@@ -1,3 +1,5 @@
+using Ensure.Analytics;
+using Ensure.Analytics.Services;
 using Ensure.BugReports;
 using Ensure.Core;
 using Ensure.Diagnostics;
@@ -13,6 +15,7 @@ using Microsoft.Extensions.FileProviders;
 //   Diagnostics  -> /_ensure/diagnostics  (panel in the Angular app, Ctrl+Shift+D)
 //   Bug reports  -> /_ensure/bug-reports  (triage dashboard at /_ensure/bug-reports/dashboard)
 //   Flags        -> /_ensure/flags        (service in-process, admin UI at /flags-admin/)
+//   Analytics    -> /_ensure/analytics    (dashboard at /_ensure/analytics/dashboard, heatmap on the page with Alt+Shift+H)
 // plus a small shop API the playground page calls. "DevEntra" stands in for Microsoft.Identity.Web.
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -61,7 +64,16 @@ builder.Services.AddEnsure(o =>
         o.ConfigureDatabase = db => db.UseSqlite($"Data Source={Path.Combine(dataPath, "flags.db")}");
         o.SeedDemoData = false; // PlaygroundFlags seeds its own project below
         o.VersionPollInterval = TimeSpan.FromSeconds(2);
+    })
+    .AddAnalytics(db => db.UseSqlite($"Data Source={Path.Combine(dataPath, "analytics.db")}"), o =>
+    {
+        // Playground:AnonymizeAnalytics=true shows the anonymised mode: hashed ids, no names.
+        o.Anonymize = config.GetValue<bool>("Playground:AnonymizeAnalytics");
+        // Listed features show up on the dashboard even when nobody uses them (reports.export never is).
+        foreach (var f in PlaygroundAnalytics.Features) o.KnownFeatures.Add(f);
     });
+// 30 days of made-up usage by a few demo users, so the dashboard has something to show on first run.
+builder.Services.AddHostedService<PlaygroundAnalytics>();
 
 // Runs after the flags initializer (hosted services start in registration order): creates the "playground"
 // project, its flags, a running A/B experiment and fixed SDK keys the Angular app and the .NET SDK use.

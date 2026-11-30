@@ -12,5 +12,6 @@
     <ProjectReference Include="..\..\src\Ensure.BugReports\Ensure.BugReports.csproj" />
     <ProjectReference Include="..\..\src\Ensure.Flags\Ensure.Flags.csproj" />
     <ProjectReference Include="..\..\src\Ensure.Flags.Client\Ensure.Flags.Client.csproj" />
+    <ProjectReference Include="..\..\src\Ensure.Analytics\Ensure.Analytics.csproj" />
   </ItemGroup>
 </Project>

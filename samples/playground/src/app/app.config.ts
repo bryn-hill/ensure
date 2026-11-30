@@ -4,6 +4,7 @@ import { ensureInterceptor, provideEnsure } from '@ensure/core';
 import { withBugReporter } from '@ensure/bug-reporter';
 import { ENSURE_DIAGNOSTICS_FLAGS, withDiagnostics } from '@ensure/diagnostics';
 import { EnsureFlags, withFlags } from '@ensure/flags';
+import { withAnalytics } from '@ensure/analytics';
 
 /**
  * Every Ensure tool on one page. The .NET host (dotnet/samples/Ensure.Playground) serves this app and all the
@@ -29,6 +30,9 @@ export const appConfig: ApplicationConfig = {
       withFlags({ clientKey: 'cli-playground-local-development', flushIntervalMs: 3000 }),
       // Bottom left, so it doesn't sit on the diagnostics launcher (bottom right).
       withBugReporter({ reporterId: () => 'playground-dev', position: 'bottom-left' }),
+      // Page views, clicks for heatmaps (Alt+Shift+H) and every [ensureFeature] click. Flag values ride along,
+      // so the dashboard can split usage by A/B variant. Nothing typed into the page is ever read.
+      withAnalytics({ flushIntervalMs: 2000 }),
     ),
     // The diagnostics Flags tab: see every flag, where its value came from, and override it in this tab.
     { provide: ENSURE_DIAGNOSTICS_FLAGS, useExisting: EnsureFlags },

@@ -494,6 +494,33 @@
           "defaultConfiguration": "development"
         }
       }
+    },
+    "analytics": {
+      "projectType": "library",
+      "root": "packages/analytics",
+      "sourceRoot": "packages/analytics/src",
+      "prefix": "ensure",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "packages/analytics/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "packages/analytics/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:karma",
+          "options": {
+            "tsConfig": "packages/analytics/tsconfig.spec.json",
+            "karmaConfig": "karma.conf.js"
+          }
+        }
+      }
     }
   }
 }

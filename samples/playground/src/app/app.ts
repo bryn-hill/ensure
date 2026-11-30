@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { BugReporter } from '@ensure/bug-reporter';
 import { DiagnosticsHost, EnsureIdentity } from '@ensure/diagnostics';
 import { EnsureFlagDirective, EnsureFlags } from '@ensure/flags';
+import { EnsureFeatureDirective } from '@ensure/analytics';
 import { firstValueFrom } from 'rxjs';
 
 interface Product { id: number; name: string; price: number; rating: number }
@@ -14,13 +15,14 @@ interface Simulation { visitors: number; byVariation: Record<string, { users: nu
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, EnsureFlagDirective],
+  imports: [FormsModule, EnsureFlagDirective, EnsureFeatureDirective],
   template: `
     <header class="top">
       <div class="brand"><span class="logo"></span>Acme Outfitters <small>Ensure playground</small></div>
       <nav class="top-nav">
         <a href="/flags-admin/" target="_blank">Flags admin</a>
         <a href="/_ensure/bug-reports/dashboard" target="_blank">Bug reports</a>
+        <a href="/_ensure/analytics/dashboard" target="_blank">Analytics</a>
         <button type="button" class="link" (click)="openPanel()">Diagnostics <kbd>Ctrl Shift D</kbd></button>
       </nav>
       <div class="who">
@@ -38,6 +40,7 @@ interface Simulation { visitors: number; byVariation: Record<string, { users: nu
           <li><b>Switch persona</b> in the diagnostics panel (Identity tab). The banner, refund button, beta strip and the server's flags all follow it.</li>
           <li><b>Change a flag</b> in the <a href="/flags-admin/" target="_blank">flags admin</a>. This page updates within a couple of seconds, no reload.</li>
           <li><b>Run the A/B test</b>: simulate visitors below, then open Experiments → Checkout button in the admin for results.</li>
+          <li><b>See what gets used</b>: click around, then press <kbd>Alt Shift H</kbd> for the click heatmap on this page, or open the <a href="/_ensure/analytics/dashboard" target="_blank">analytics dashboard</a> for feature usage by role.</li>
           <li><b>Report a bug</b> with the button bottom left (or Ctrl Shift B). The screenshot is scrambled before it leaves the browser, and the report carries your flags and experiment.</li>
         </ol>
       </section>
@@ -49,12 +52,12 @@ interface Simulation { visitors: number; byVariation: Record<string, { users: nu
           <p class="muted">You are visitor <code>{{ visitorKey() }}</code>. The <code>{{ 'checkout.button-style' }}</code> experiment puts you in
             <b>{{ buttonStyle() }}</b>.</p>
           <div class="row">
-            <button type="button" class="checkout" [class.bold]="buttonStyle() === 'bold'" (click)="checkout()">Complete checkout</button>
+            <button type="button" ensureFeature="checkout.complete" class="checkout" [class.bold]="buttonStyle() === 'bold'" (click)="checkout()">Complete checkout</button>
             <button type="button" (click)="newVisitor()">Be a new visitor</button>
             <button type="button" (click)="beMe()" [disabled]="visitorKey() === me()?.key">Back to me</button>
           </div>
           <div class="row">
-            <button type="button" (click)="simulate(500)" [disabled]="simulating()">Simulate 500 visitors</button>
+            <button type="button" ensureFeature="experiment.simulate" (click)="simulate(500)" [disabled]="simulating()">Simulate 500 visitors</button>
             @if (simulation(); as s) {
               <span class="muted">
                 @for (v of variationsOf(s); track v.name) { {{ v.name }}: {{ v.conversions }}/{{ v.users }} converted. }
@@ -86,9 +89,9 @@ interface Simulation { visitors: number; byVariation: Record<string, { users: nu
           <h2>Diagnostics</h2>
           <p class="muted">Each button makes the API do something worth seeing in the panel's Trace, Network, Logs and Errors tabs.</p>
           <div class="actions">
-            <button type="button" (click)="loadProducts()">Load products</button>
-            <button type="button" (click)="search()">Search “acme” (N+1)</button>
-            <button type="button" (click)="placeOrder()">Place order (PII in logs)</button>
+            <button type="button" ensureFeature="products.load" (click)="loadProducts()">Load products</button>
+            <button type="button" ensureFeature="products.search" (click)="search()">Search “acme” (N+1)</button>
+            <button type="button" ensureFeature="orders.place" (click)="placeOrder()">Place order (PII in logs)</button>
             <button type="button" (click)="boom()">Server exception</button>
             <button type="button" (click)="clientError()">Browser exception</button>
           </div>
@@ -96,7 +99,7 @@ interface Simulation { visitors: number; byVariation: Record<string, { users: nu
           <h3>Refunds</h3>
           <p class="muted">Needs the <code>CanRefund</code> policy and the <code>refunds.enabled</code> flag, both role based.</p>
           <div class="row">
-            <button type="button" *ensureFlag="'refunds.enabled'; else noRefunds" class="primary" (click)="refund()">Refund last order</button>
+            <button type="button" *ensureFlag="'refunds.enabled'; else noRefunds" ensureFeature="orders.refund" class="primary" (click)="refund()">Refund last order</button>
             <ng-template #noRefunds><span class="muted">Refund button hidden by <code>refunds.enabled</code>.</span></ng-template>
             <button type="button" (click)="refund()">Call the refund API anyway</button>
           </div>
@@ -124,9 +127,9 @@ interface Simulation { visitors: number; byVariation: Record<string, { users: nu
           <label>Card number <input name="card" [(ngModel)]="card" /></label>
           <label>Password <input name="pw" type="password" value="hunter2-secret" /></label>
           <div class="actions">
-            <button type="button" (click)="convertCurrency()">Convert currency (503)</button>
+            <button type="button" ensureFeature="currency.convert" (click)="convertCurrency()">Convert currency (503)</button>
             <button type="button" (click)="clientError()">Throw an error</button>
-            <button type="button" class="primary" (click)="reporter.open()">Report a bug</button>
+            <button type="button" ensureFeature="bug-report.open" class="primary" (click)="reporter.open()">Report a bug</button>
           </div>
           <p class="muted">Triage reports at <a href="/_ensure/bug-reports/dashboard" target="_blank">/_ensure/bug-reports/dashboard</a>.</p>
         </section>

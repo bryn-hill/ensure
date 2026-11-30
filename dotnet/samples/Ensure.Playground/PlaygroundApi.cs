@@ -76,9 +76,11 @@ public static class PlaygroundApi
 
         // Needs both the CanRefund policy (Billing.ReadWrite role) and the refunds.enabled flag. Switch persona to
         // see a 403 from the policy, or turn the flag off in the admin UI to see a 404 from RequireFlag.
-        api.MapPost("/orders/refund", (ILogger<Program> log) =>
+        api.MapPost("/orders/refund", async (ILogger<Program> log, Ensure.Analytics.Services.IAnalyticsTracker analytics) =>
         {
             log.LogInformation("Refund issued");
+            // Server-side feature use: counted even if the refund is triggered from somewhere other than the page.
+            await analytics.FeatureAsync("orders.refund", "issued");
             return Results.Ok(new { refunded = true });
         }).RequireAuthorization("CanRefund").RequireFlag("refunds.enabled");
 
