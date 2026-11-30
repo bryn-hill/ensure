@@ -38,7 +38,7 @@ anonymised mode for when names shouldn't be stored either.
 
 ## Set up
 
-.NET (any EF Core provider; tables are created on start):
+.NET (any EF Core 9 provider; the library targets net8.0, so .NET 8 apps work too; tables are created on start):
 
 ```csharp
 builder.Services.AddEnsure(o => o.AppName = "Orders")

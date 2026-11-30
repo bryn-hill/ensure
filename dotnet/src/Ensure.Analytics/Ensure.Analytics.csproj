@@ -11,7 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.11" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.11" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Dashboard\dashboard.html" LogicalName="Ensure.Analytics.Dashboard.dashboard.html" />
