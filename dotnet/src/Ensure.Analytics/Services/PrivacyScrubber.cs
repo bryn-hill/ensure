@@ -40,6 +40,35 @@ public sealed partial class PrivacyScrubber(IEnsureRedactor redactor, AnalyticsO
         return result;
     }
 
+    /// <summary>
+    /// Network call URLs: origin kept (hosts are not personal), path turned into a template like routes, query string
+    /// and fragment dropped. Static asset file names (main-4F2A.js) are kept so bundles stay recognisable.
+    /// </summary>
+    public string NormalizeUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return "/";
+        var u = url.Trim();
+        var cut = u.IndexOfAny(['?', '#']);
+        if (cut >= 0) u = u[..cut];
+        var origin = "";
+        if (Uri.TryCreate(u, UriKind.Absolute, out var abs) && (abs.Scheme == "http" || abs.Scheme == "https"))
+        {
+            origin = abs.GetLeftPart(UriPartial.Authority).ToLowerInvariant();
+            if (origin.Contains('@')) origin = abs.Scheme + "://" + abs.Host.ToLowerInvariant(); // user:pass@host
+            u = abs.AbsolutePath;
+        }
+        else if (u.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || u.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+        {
+            return u[..u.IndexOf(':')] + ":";
+        }
+        var last = u[(u.LastIndexOf('/') + 1)..];
+        var path = NormalizeRoute(u);
+        if (AssetNameRegex().IsMatch(last) && !last.Contains('@'))
+            path = path[..(path.LastIndexOf('/') + 1)] + last;
+        var result = origin + path;
+        return result.Length > 400 ? result[..400] : result;
+    }
+
     private static bool LooksLikeValue(string s) =>
         s.Contains('@') || GuidRegex().IsMatch(s) || DigitRunRegex().IsMatch(s) || s.Length > 32 ||
         (s.Length >= 16 && TokenRegex().IsMatch(s) && s.Any(char.IsDigit));
@@ -118,6 +147,8 @@ public sealed partial class PrivacyScrubber(IEnsureRedactor redactor, AnalyticsO
     private static partial Regex SaIdRegex();
     [GeneratedRegex(@"(?:\+\d{1,3}[\s-]?)?\(?0?\d{2,3}\)?[\s-]?\d{3}[\s-]?\d{3,4}\b")]
     private static partial Regex PhoneRegex();
+    [GeneratedRegex(@"^[A-Za-z0-9_.\-]{1,80}\.(?:js|mjs|css|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot)$", RegexOptions.IgnoreCase)]
+    private static partial Regex AssetNameRegex();
     [GeneratedRegex(@"\d{6,}")]
     private static partial Regex LongNumberRegex();
 }

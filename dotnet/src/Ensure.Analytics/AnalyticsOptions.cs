@@ -52,6 +52,17 @@ public sealed class AnalyticsOptions
     /// <summary>Create the analytics tables on startup when they are missing.</summary>
     public bool EnsureDatabaseCreated { get; set; } = true;
 
+    /// <summary>Thresholds for the page-load hints (slow calls, N+1, waterfalls, large responses).</summary>
+    public Services.PerformanceBudgets Performance { get; } = new();
+
+    /// <summary>
+    /// Record the server side of the app's API calls (duration, database queries, outbound calls) so the network
+    /// tab can show what each call did on the server. Needs <c>app.UseEnsureAnalytics()</c>.
+    /// </summary>
+    public bool RecordServerTimings { get; set; } = true;
+
+    public int MaxRequestsPerLoad { get; set; } = 300;
+    public int MaxLoadsPerBatch { get; set; } = 20;
     public int MaxEventsPerBatch { get; set; } = 200;
     public int MaxPropertiesPerEvent { get; set; } = 10;
     public int MaxPropertyValueLength { get; set; } = 120;

@@ -97,6 +97,7 @@ ServeSpa(app, "/flags-admin", config["Playground:FlagsAdminPath"]);
 ServeSpa(app, "", config["Playground:SpaPath"]);
 
 app.UseRouting();
+app.UseEnsureAnalytics(); // server side of each API call (time, DB queries) for the analytics network tab
 app.UseCors();
 app.UseAuthentication();
 app.UseEnsureDiagnostics();

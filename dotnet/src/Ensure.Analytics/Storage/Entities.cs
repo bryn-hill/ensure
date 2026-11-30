@@ -66,3 +66,65 @@ public sealed class AnalyticsSetting
     public string Key { get; set; } = "";
     public string Value { get; set; } = "";
 }
+
+/// <summary>
+/// One page load (first load or in-app navigation) with every network call made for it, so the network tab can be
+/// rebuilt per user. URLs are stored as templates without query strings; no headers or bodies are kept.
+/// </summary>
+public sealed class AnalyticsPageLoad
+{
+    public long Id { get; set; }
+    public DateTimeOffset At { get; set; }
+    public int Day { get; set; }
+    public string App { get; set; } = "";
+    public string? Environment { get; set; }
+    public string? Release { get; set; }
+    public string Route { get; set; } = "/";
+    /// <summary>load (full page load) | navigation (in-app route change).</summary>
+    public string Kind { get; set; } = "load";
+    public string? UserKey { get; set; }
+    public string? SessionId { get; set; }
+    public string? Roles { get; set; }
+    public string? Variants { get; set; }
+    public string? Device { get; set; }
+
+    /// <summary>Until the page was ready and the network went quiet.</summary>
+    public int DurationMs { get; set; }
+    public int? TtfbMs { get; set; }
+    public int? FcpMs { get; set; }
+    public int? LcpMs { get; set; }
+    public int? DomContentLoadedMs { get; set; }
+    public int? LoadEventMs { get; set; }
+    public int RequestCount { get; set; }
+    public int ApiRequestCount { get; set; }
+    public int FailedRequestCount { get; set; }
+    public long TransferBytes { get; set; }
+    /// <summary>The page stopped being watched before the network went quiet (15 s cap or user left).</summary>
+    public bool Truncated { get; set; }
+    /// <summary>"|slow-request|waterfall|" for filtering and counts.</summary>
+    public string? HintCodes { get; set; }
+    public string RequestsJson { get; set; } = "[]";
+}
+
+/// <summary>Server side of an API call from the app, joined to the browser's request by trace and span id.</summary>
+public sealed class AnalyticsServerRequest
+{
+    public long Id { get; set; }
+    public DateTimeOffset At { get; set; }
+    public int Day { get; set; }
+    public string TraceId { get; set; } = "";
+    /// <summary>The browser's span id for the call (the traceparent parent id).</summary>
+    public string? ParentSpanId { get; set; }
+    public string Method { get; set; } = "";
+    /// <summary>Endpoint route pattern, e.g. /api/orders/{id}.</summary>
+    public string Route { get; set; } = "";
+    public int Status { get; set; }
+    public double DurationMs { get; set; }
+    public int DbCount { get; set; }
+    public double DbMs { get; set; }
+    public double SlowestDbMs { get; set; }
+    /// <summary>How often the most repeated SQL statement ran (N+1 signal).</summary>
+    public int RepeatedDbMax { get; set; }
+    public int HttpOutCount { get; set; }
+    public double HttpOutMs { get; set; }
+}

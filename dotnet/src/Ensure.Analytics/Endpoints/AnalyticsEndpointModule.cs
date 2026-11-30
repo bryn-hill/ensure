@@ -33,6 +33,16 @@ public sealed class AnalyticsEndpointModule(AnalyticsOptions options) : IEnsureE
         read.MapGet("/pages", async (HttpContext h, AnalyticsQueries q, CancellationToken ct) => Json(await q.PagesAsync(Filter(h), ct)));
         read.MapGet("/heatmap", async (string route, HttpContext h, AnalyticsQueries q, PrivacyScrubber s, CancellationToken ct) =>
             Json(await q.HeatmapAsync(s.NormalizeRoute(route), Filter(h), ct)));
+        read.MapGet("/performance", async (HttpContext h, PerformanceQueries q, CancellationToken ct) =>
+            Json(await q.SummaryAsync(Filter(h), h.Request.Query["user"], ct)));
+        read.MapGet("/performance/loads", async (HttpContext h, PerformanceQueries q, PrivacyScrubber s, CancellationToken ct) =>
+        {
+            var query = h.Request.Query;
+            string? route = query["route"];
+            return Json(await q.ListAsync(Filter(h), query["user"], query["session"], route is null ? null : s.NormalizeRoute(route), query["hint"], ct));
+        });
+        read.MapGet("/performance/loads/{id:long}", async (long id, PerformanceQueries q, CancellationToken ct) =>
+            await q.DetailAsync(id, ct) is { } d ? Json(d) : Results.NotFound());
         read.MapGet("/users", async (HttpContext h, AnalyticsQueries q, CancellationToken ct) => Json(await q.UsersAsync(Filter(h), 200, ct)));
         read.MapDelete("/users/{key}", async (string key, AnalyticsPrivacy p, CancellationToken ct) =>
             await p.ForgetUserAsync(key, ct) > 0 ? Results.NoContent() : Results.NotFound());
@@ -44,7 +54,7 @@ public sealed class AnalyticsEndpointModule(AnalyticsOptions options) : IEnsureE
         if (options.IngestApiKeys.Count > 0 &&
             (!http.Request.Headers.TryGetValue(ApiKeyHeader, out var key) || !options.IngestApiKeys.Contains(key.ToString())))
             return Results.Unauthorized();
-        if (http.Request.ContentLength > 512 * 1024) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        if (http.Request.ContentLength > 4 * 1024 * 1024) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
 
         IngestBatch? batch;
         try { batch = await JsonSerializer.DeserializeAsync<IngestBatch>(http.Request.Body, IngestBatch.Json, ct); }

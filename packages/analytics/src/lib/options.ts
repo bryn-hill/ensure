@@ -1,4 +1,5 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken, inject } from '@angular/core';
+import { Router } from '@angular/router';
 
 export interface AnalyticsOptions {
   /** Default true. False turns everything off (no listeners, no requests). */
@@ -7,6 +8,11 @@ export interface AnalyticsOptions {
   pageViews?: boolean;
   /** Record click positions for heatmaps. Default true. Feature clicks are always recorded. */
   clicks?: boolean;
+  /**
+   * Record every page load (first load and in-app navigation) with its network calls: timings, status, size and
+   * trace ids, so the dashboard can rebuild the network tab per user. No headers, bodies or query strings. Default true.
+   */
+  pageLoads?: boolean;
   /** Fraction of sessions that send anything, 0–1. Default 1. */
   sampleRate?: number;
   /** How often queued events are sent. Default 5000 ms. They are also sent when the tab is hidden. */
@@ -33,6 +39,7 @@ export function resolveAnalyticsOptions(o: AnalyticsOptions = {}): ResolvedAnaly
     enabled: o.enabled ?? true,
     pageViews: o.pageViews ?? true,
     clicks: o.clicks ?? true,
+    pageLoads: o.pageLoads ?? true,
     sampleRate: o.sampleRate ?? 1,
     flushIntervalMs: o.flushIntervalMs ?? 5000,
     ignore: o.ignore ?? [],
@@ -47,3 +54,12 @@ export const ENSURE_ANALYTICS_OPTIONS = new InjectionToken<ResolvedAnalyticsOpti
   providedIn: 'root',
   factory: () => resolveAnalyticsOptions(),
 });
+
+/**
+ * The app's Router, or null when the app has no routes. Router is provided in root, so it can be injected even
+ * without provideRouter(); it then never navigates, and waiting for its events would wait forever.
+ */
+export function activeRouter(): Router | null {
+  const router = inject(Router, { optional: true });
+  return router && router.config.length > 0 ? router : null;
+}

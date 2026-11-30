@@ -32,6 +32,17 @@ public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions>
     }
 }
 
+public sealed class Order
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+}
+
+public sealed class ShopDb(DbContextOptions<ShopDb> options) : DbContext(options)
+{
+    public DbSet<Order> Orders => Set<Order>();
+}
+
 public sealed class TestApp : IAsyncDisposable
 {
     public required WebApplication App { get; init; }
@@ -52,10 +63,29 @@ public sealed class TestApp : IAsyncDisposable
                 o.RetentionDays = 0;
                 configure?.Invoke(o);
             });
+        var shopPath = Path.Combine(Path.GetTempPath(), $"ensure-shop-{Guid.NewGuid():N}.db");
+        builder.Services.AddDbContext<ShopDb>(o => o.UseSqlite($"Data Source={shopPath}"));
         var app = builder.Build();
+        using (var scope = app.Services.CreateScope())
+        {
+            var shop = scope.ServiceProvider.GetRequiredService<ShopDb>();
+            shop.Database.EnsureCreated();
+            shop.Orders.AddRange(Enumerable.Range(1, 10).Select(i => new Order { Id = i, CustomerId = i % 3 }));
+            shop.SaveChanges();
+        }
+        app.UseRouting();
+        app.UseEnsureAnalytics();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapPost("/api/export", async (IAnalyticsTracker t) => { await t.FeatureAsync("orders.export", "csv"); return Results.Ok(); });
+        // A deliberate N+1: one query per order.
+        app.MapGet("/api/customers/{id}/orders", async (int id, ShopDb db) =>
+        {
+            var ids = await db.Orders.Where(o => o.CustomerId == id).Select(o => o.Id).ToListAsync();
+            var orders = new List<Order>();
+            foreach (var orderId in ids) orders.Add(await db.Orders.FirstAsync(o => o.Id == orderId));
+            return Results.Ok(orders.Count);
+        });
         app.MapEnsure();
         await app.StartAsync();
         var client = app.GetTestClient();

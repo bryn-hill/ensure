@@ -1,8 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd } from '@angular/router';
 import { EnsureAnalytics } from './analytics.service';
-import { ENSURE_ANALYTICS_OPTIONS } from './options';
+import { ENSURE_ANALYTICS_OPTIONS, activeRouter } from './options';
 
 export interface HeatmapData {
   route: string;
@@ -93,7 +93,7 @@ export class EnsureHeatmapOverlay {
   private readonly http = inject(HttpClient);
   private readonly analytics = inject(EnsureAnalytics);
   private readonly options = inject(ENSURE_ANALYTICS_OPTIONS);
-  private readonly router = inject(Router, { optional: true });
+  private readonly router = activeRouter();
   private readonly destroyRef = inject(DestroyRef);
 
   private host: HTMLElement | null = null;

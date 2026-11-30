@@ -6,15 +6,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ensure.Analytics.Services;
 
-public sealed record IngestResult(int Accepted, int Dropped);
+public sealed record IngestResult(int Accepted, int Dropped, int Loads = 0);
 
 public sealed class AnalyticsIngest(
-    AnalyticsDbContext db, AnalyticsIdentity identity, PrivacyScrubber scrubber, AnalyticsOptions options, EnsureOptions ensure)
+    AnalyticsDbContext db, AnalyticsIdentity identity, PrivacyScrubber scrubber, AnalyticsOptions options, EnsureOptions ensure, PerformanceStore performance)
 {
     public async Task<IngestResult> IngestAsync(HttpContext http, IngestBatch batch, CancellationToken ct)
     {
         var user = await identity.ResolveAsync(http, db, ct);
-        if (user is null && options.RequireAuthenticatedUser) return new IngestResult(0, batch.Events.Count);
+        if (user is null && options.RequireAuthenticatedUser) return new IngestResult(0, batch.Events.Count + batch.Loads.Count);
         return await StoreAsync(user, batch, ct);
     }
 
@@ -70,14 +70,32 @@ public sealed class AnalyticsIngest(
             accepted++;
         }
 
-        if (user is not null && accepted > 0)
+        var loads = 0;
+        foreach (var load in batch.Loads.Take(options.MaxLoadsPerBatch))
+        {
+            var at = load.At is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(Math.Clamp(ms, 0, 253402300799999)) : now;
+            if (at > now || (!allowPast && at < now.AddDays(-1))) at = now;
+            var context = new AnalyticsEvent
+            {
+                At = at, Day = int.Parse(at.UtcDateTime.ToString("yyyyMMdd")), App = app, Environment = Trim(batch.Environment, 100),
+                Release = Trim(batch.Release, 100), UserKey = user?.Key, SessionId = session, Roles = user?.Roles, Variants = variants, Device = device,
+            };
+            if (await performance.BuildAsync(load, context, ct) is { } row)
+            {
+                db.PageLoads.Add(row);
+                loads++;
+            }
+        }
+        dropped += Math.Max(0, batch.Loads.Count - options.MaxLoadsPerBatch);
+
+        if (user is not null && accepted + loads > 0)
         {
             var row = await db.Users.FirstOrDefaultAsync(u => u.UserKey == user.Key, ct);
             if (row is null) db.Users.Add(new AnalyticsUser { UserKey = user.Key, DisplayName = Trim(user.DisplayName, 200), Roles = user.Roles, FirstSeen = now, LastSeen = now });
             else { row.LastSeen = now; row.Roles = user.Roles; row.DisplayName = Trim(user.DisplayName, 200); }
         }
         await db.SaveChangesAsync(ct);
-        return new IngestResult(accepted, dropped);
+        return new IngestResult(accepted, dropped, loads);
     }
 
     public static string DeviceOf(int? width) => width switch

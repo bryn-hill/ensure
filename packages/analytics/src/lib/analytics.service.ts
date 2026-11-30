@@ -2,7 +2,8 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { ENSURE_CONFIG, ENSURE_CONTEXT_CONTRIBUTORS, EnsureTrace, collectEnsureContext } from '@ensure/core';
-import { ENSURE_ANALYTICS_OPTIONS } from './options';
+import { ENSURE_ANALYTICS_OPTIONS, activeRouter } from './options';
+import { EnsurePageLoads, PageLoad } from './page-load';
 import { cleanKey, elementKey, normalizeRoute } from './privacy';
 
 export type AnalyticsEventType = 'page_view' | 'click' | 'feature' | 'event';
@@ -40,9 +41,11 @@ export class EnsureAnalytics {
   private readonly config = inject(ENSURE_CONFIG, { optional: true });
   private readonly contributors = inject(ENSURE_CONTEXT_CONTRIBUTORS, { optional: true });
   private readonly trace = inject(EnsureTrace);
-  private readonly router = inject(Router, { optional: true });
+  private readonly router = activeRouter();
   private readonly destroyRef = inject(DestroyRef);
+  private readonly pageLoads = inject(EnsurePageLoads);
 
+  private loads: PageLoad[] = [];
   private queue: AnalyticsEvent[] = [];
   private started = false;
   private sampledOut = false;
@@ -67,6 +70,16 @@ export class EnsureAnalytics {
     document.addEventListener('click', onClick, true);
     document.addEventListener('visibilitychange', onHide);
     const timer = setInterval(() => void this.flush(), this.options.flushIntervalMs);
+    if (this.options.pageLoads) {
+      this.pageLoads.start(
+        (load) => {
+          if (this.loads.push({ ...load, route: normalizeRoute(load.route) }) > 20) this.loads.shift();
+          // Leaving the page: send now, it may be the last chance.
+          if (document.visibilityState === 'hidden') void this.flush();
+        },
+        () => this.currentRoute(),
+      );
+    }
 
     let sub: { unsubscribe(): void } | undefined;
     if (this.options.pageViews) {
@@ -177,9 +190,10 @@ export class EnsureAnalytics {
 
   /** Sends what is queued now. Failures are dropped: analytics must never get in the way of the app. */
   async flush(): Promise<void> {
-    if (this.sending || !this.queue.length) return;
+    if (this.sending || (!this.queue.length && !this.loads.length)) return;
     this.sending = true;
     const events = this.queue.splice(0, MAX_BATCH);
+    const loads = this.loads.splice(0, 10);
     try {
       const variants = await this.variants();
       const headers = this.options.apiKey ? new HttpHeaders({ 'X-Ensure-Key': this.options.apiKey }) : undefined;
@@ -195,6 +209,7 @@ export class EnsureAnalytics {
               viewportWidth: typeof window !== 'undefined' ? window.innerWidth : undefined,
               variants,
               events,
+              loads,
             },
             { headers },
           )
@@ -219,6 +234,11 @@ export class EnsureAnalytics {
   /** For tests. */
   pending(): readonly AnalyticsEvent[] {
     return this.queue;
+  }
+
+  /** For tests. */
+  pendingLoads(): readonly PageLoad[] {
+    return this.loads;
   }
 }
 

@@ -170,3 +170,25 @@ describe('heatmap placement', () => {
     }
   });
 });
+
+describe('EnsureAnalytics without routes', () => {
+  it('records the page view and page load of an app that has no router', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideEnsure({ appName: 'Orders' }, withAnalytics({ flushIntervalMs: 60_000, overlay: false })),
+      ],
+    });
+    const analytics = TestBed.inject(EnsureAnalytics);
+    expect(analytics.pending().map((e) => e.type)).toEqual(['page_view']);
+    // The page is complete and quiet in the test browser, so the load is handed over within ~1.5 s.
+    for (let i = 0; i < 40 && !analytics.pendingLoads().length; i++) await new Promise((r) => setTimeout(r, 100));
+    const load = analytics.pendingLoads()[0];
+    expect(load).toBeDefined();
+    expect(load.kind).toBe('load');
+    expect(load.requests[0].type).toBe('document');
+    TestBed.inject(HttpTestingController).verify();
+  });
+});

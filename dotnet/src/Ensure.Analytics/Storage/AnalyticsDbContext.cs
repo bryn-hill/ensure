@@ -8,6 +8,8 @@ public class AnalyticsDbContext(DbContextOptions<AnalyticsDbContext> options) : 
     public DbSet<AnalyticsEvent> Events => Set<AnalyticsEvent>();
     public DbSet<AnalyticsUser> Users => Set<AnalyticsUser>();
     public DbSet<AnalyticsSetting> Settings => Set<AnalyticsSetting>();
+    public DbSet<AnalyticsPageLoad> PageLoads => Set<AnalyticsPageLoad>();
+    public DbSet<AnalyticsServerRequest> ServerRequests => Set<AnalyticsServerRequest>();
 
     // UTC DateTime so ordering and comparisons work on every provider (SQLite can't order DateTimeOffset).
     private static readonly ValueConverter<DateTimeOffset, DateTime> Utc =
@@ -50,6 +52,42 @@ public class AnalyticsDbContext(DbContextOptions<AnalyticsDbContext> options) : 
             e.Property(x => x.Roles).HasMaxLength(1000);
             e.Property(x => x.FirstSeen).HasConversion(Utc);
             e.Property(x => x.LastSeen).HasConversion(Utc);
+        });
+
+        b.Entity<AnalyticsPageLoad>(e =>
+        {
+            e.ToTable("EnsureAnalyticsPageLoads");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.At).HasConversion(Utc);
+            e.Property(x => x.App).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Environment).HasMaxLength(100);
+            e.Property(x => x.Release).HasMaxLength(100);
+            e.Property(x => x.Route).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Kind).HasMaxLength(20).IsRequired();
+            e.Property(x => x.UserKey).HasMaxLength(200);
+            e.Property(x => x.SessionId).HasMaxLength(100);
+            e.Property(x => x.Roles).HasMaxLength(1000);
+            e.Property(x => x.Variants).HasMaxLength(2000);
+            e.Property(x => x.Device).HasMaxLength(10);
+            e.Property(x => x.HintCodes).HasMaxLength(500);
+            e.Property(x => x.RequestsJson).IsRequired(); // unbounded text: up to a few hundred requests per load
+            e.HasIndex(x => new { x.App, x.Day });
+            e.HasIndex(x => new { x.Route, x.Day });
+            e.HasIndex(x => x.UserKey);
+            e.HasIndex(x => x.SessionId);
+        });
+
+        b.Entity<AnalyticsServerRequest>(e =>
+        {
+            e.ToTable("EnsureAnalyticsServerRequests");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.At).HasConversion(Utc);
+            e.Property(x => x.TraceId).HasMaxLength(32).IsRequired();
+            e.Property(x => x.ParentSpanId).HasMaxLength(16);
+            e.Property(x => x.Method).HasMaxLength(10);
+            e.Property(x => x.Route).HasMaxLength(500);
+            e.HasIndex(x => x.TraceId);
+            e.HasIndex(x => x.Day);
         });
 
         b.Entity<AnalyticsSetting>(e =>

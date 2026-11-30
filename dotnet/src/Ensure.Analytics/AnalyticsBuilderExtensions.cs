@@ -39,10 +39,25 @@ public static class AnalyticsBuilderExtensions
         services.TryAddScoped<AnalyticsQueries>();
         services.TryAddScoped<AnalyticsPrivacy>();
         services.TryAddScoped<IAnalyticsTracker, AnalyticsTracker>();
+        services.TryAddScoped<PerformanceStore>();
+        services.TryAddScoped<PerformanceQueries>();
+        services.TryAddSingleton<ServerTimingRecorder>();
+        services.AddHostedService(sp => sp.GetRequiredService<ServerTimingRecorder>());
         services.AddHostedService<AnalyticsStartup>();
         ensure.AddEndpointModule<AnalyticsEndpointModule>();
         return ensure;
     }
+}
+
+public static class AnalyticsApplicationExtensions
+{
+    /// <summary>
+    /// Records what each of the app's API calls did on the server (time, database queries, outbound calls), so the
+    /// analytics network tab can show it next to the browser's timings. Put it after <c>UseRouting()</c> so the
+    /// endpoint's route pattern is known.
+    /// </summary>
+    public static Microsoft.AspNetCore.Builder.IApplicationBuilder UseEnsureAnalytics(this Microsoft.AspNetCore.Builder.IApplicationBuilder app) =>
+        Microsoft.AspNetCore.Builder.UseMiddlewareExtensions.UseMiddleware<ServerTimingMiddleware>(app);
 }
 
 /// <summary>Creates the tables, rewrites identities if anonymisation was switched on, then prunes old events daily.</summary>
@@ -87,20 +102,39 @@ internal sealed class AnalyticsStartup(IServiceProvider sp, AnalyticsOptions opt
     }
 
     /// <summary>
-    /// Database may be shared with the other Ensure tools, so EnsureCreated() would skip us when it already has
-    /// tables. Create only ours, only when missing.
+    /// The database may be shared with the other Ensure tools, so EnsureCreated() would skip us when it already has
+    /// tables. Create only our tables, only the ones missing, so tables added in later versions appear on upgrade.
     /// </summary>
     internal static async Task CreateTablesAsync(AnalyticsDbContext db, CancellationToken ct)
     {
         var creator = db.GetService<IRelationalDatabaseCreator>();
         if (!await creator.ExistsAsync(ct)) await creator.CreateAsync(ct);
-        try
-        {
-            await db.Events.AnyAsync(ct);
-        }
-        catch (Exception)
+        if (!await ExistsAsync(db.Events, ct))
         {
             await creator.CreateTablesAsync(ct);
+            return;
+        }
+        var missing = new List<string>();
+        if (!await ExistsAsync(db.PageLoads, ct)) missing.Add("EnsureAnalyticsPageLoads");
+        if (!await ExistsAsync(db.ServerRequests, ct)) missing.Add("EnsureAnalyticsServerRequests");
+        if (missing.Count == 0) return;
+        var statements = System.Text.RegularExpressions.Regex.Split(db.Database.GenerateCreateScript(), @";\s*\r?\n|^\s*GO\s*$",
+                System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Select(x => x.Trim()).Where(x => x.Length > 0);
+        foreach (var sql in statements.Where(x => missing.Any(t => x.Contains(t, StringComparison.Ordinal))))
+            await db.Database.ExecuteSqlRawAsync(sql, ct);
+    }
+
+    private static async Task<bool> ExistsAsync<T>(IQueryable<T> set, CancellationToken ct)
+    {
+        try
+        {
+            await set.AnyAsync(ct);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return false;
         }
     }
 }

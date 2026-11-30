@@ -17,7 +17,20 @@ anonymised mode for when names shouldn't be stored either.
 - **Pages.** Views, users, clicks and feature uses per route template (`/orders/:id`).
 - **Splits.** Filter everything by app, environment, role, device (desktop, tablet, mobile) and flag value, so
   you can compare usage between A/B variants from `@ensure/flags`.
+- **Page speed.** Every page load (first load and in-app navigation) is recorded with all its network calls:
+  timings broken into queued, DNS, connect, TLS, waiting and download, plus status, size and cache hits. The
+  Performance tab shows median, p75 and p95 load time and LCP per page, and every load per user or session.
+  Open a load and you get its network tab back, DevTools-style, with a waterfall. **Download HAR** saves it so you can
+  open it in your own browser's DevTools (Network tab, Import HAR).
+- **Traced through to the server.** Each API call carries the W3C trace id from `@ensure/core`. With
+  `app.UseEnsureAnalytics()` the .NET side records what that call did: time on the server, database queries
+  (count, time, slowest, and how often the same query repeated) and outbound HTTP calls. It shows in the network row.
+- **Hints.** Each load is checked for slow pages, late LCP, slow or failed calls, slow server time, N+1 queries,
+  the same call made several times, waterfalls (API calls that each wait for the previous one), large and
+  uncompressed responses. Click a hint to see the loads it came from, then the calls it is about.
 - **Users.** Most active users, their roles and active days, and a button to erase everything about one person.
+
+![A page load's network tab with server timings and an N+1 hint](network.png)
 
 | Feature detail | Heatmap over the live page |
 | --- | --- |
@@ -35,6 +48,8 @@ builder.Services.AddEnsure(o => o.AppName = "Orders")
         o.KnownFeatures.Add("orders.export");   // shows as "unused" when nobody uses it
     });
 
+app.UseRouting();
+app.UseEnsureAnalytics();  // server side of each API call (time, DB queries) for the network tab
 app.UseAuthentication();   // before MapEnsure, so events are tied to the signed-in user
 app.MapEnsure();           // /_ensure/analytics/...
 ```
@@ -73,6 +88,7 @@ Analytics is designed so personal information never gets stored, even by mistake
 | Event properties | Keys that sound personal or secret (name, email, phone, address, id number, password, token…) are dropped. Values are scrubbed for emails, card numbers, SA ID numbers, phone numbers and long numbers. |
 | Who the user is | Taken from the server's own Entra ID sign-in (`oid`), never from the browser. Diagnostics personas don't change it. |
 | Screenshots | None. The heatmap is drawn over whatever the viewer already sees. |
+| Network calls | URL templates only (`/api/customers/:id`), no query strings, headers or bodies. Static file names are kept. On the server, SQL is only compared in memory to spot repeats; no SQL text is stored. |
 
 Both sides apply these rules: the Angular package doesn't collect it, and the .NET side checks again.
 
@@ -96,12 +112,16 @@ person. In anonymised mode you can pass their Entra object id; it is hashed to f
 | `KnownFeatures` | empty | Features to report as unused when nobody uses them |
 | `RequireAuthenticatedUser` | `false` | Drop events from signed-out visitors |
 | `IngestApiKeys` | empty (open) | Required `X-Ensure-Key` values |
-| `RetentionDays` | `90` | 0 keeps everything |
+| `RetentionDays` | `90` | 0 keeps everything (also applies to page loads and server timings) |
+| `RecordServerTimings` | `true` | Server side of API calls, with `app.UseEnsureAnalytics()` |
+| `Performance` | see below | Hint thresholds: `SlowPageMs` 3000, `SlowRequestMs` 1000, `SlowServerMs` 500, `NPlusOneThreshold` 5, `RepeatedCallThreshold` 3, `WaterfallLength` 3, `LargeResponseBytes` 1 MB |
+| `MaxRequestsPerLoad` | `300` | Calls kept per page load |
 
 | Angular `withAnalytics({...})` | Default | |
 | --- | --- | --- |
 | `pageViews` | `true` | A page view per router navigation |
 | `clicks` | `true` | Click positions for heatmaps (feature clicks are always counted) |
+| `pageLoads` | `true` | Page loads with their network calls |
 | `sampleRate` | `1` | Share of sessions that send anything |
 | `ignore` | `[]` | Selectors whose clicks are never recorded (`[data-ensure-ignore]` always is) |
 | `routeOf` | matched Angular route | Custom URL → route mapping |
@@ -117,10 +137,13 @@ All under `/_ensure/analytics`. Read endpoints take `from`, `to` (yyyy-mm-dd), `
 | `POST /events` | Ingest a batch (the Angular package does this) |
 | `GET /client-config` | Whether the current user may see the heatmap |
 | `GET /overview`, `/features`, `/features/{key}`, `/pages`, `/heatmap?route=`, `/users`, `/facets` | Dashboard data |
+| `GET /performance`, `/performance/loads?user=&session=&route=&hint=`, `/performance/loads/{id}` | Page speed, loads, one load's network tab |
 | `DELETE /users/{key}` | Erase one user |
 
 ## Storage
 
-One table of raw events (`EnsureAnalyticsEvents`), plus `EnsureAnalyticsUsers` and `EnsureAnalyticsSettings`.
+One table of raw events (`EnsureAnalyticsEvents`), page loads with their calls as JSON (`EnsureAnalyticsPageLoads`),
+server timings (`EnsureAnalyticsServerRequests`), plus `EnsureAnalyticsUsers` and `EnsureAnalyticsSettings`.
+Missing tables are added on start, so upgrading an existing database needs no migration.
 Queries run on the raw events with indexes on app/day, route, feature and user, which is comfortable into the low
 millions of events. If you outgrow that, daily rollups are the next step.

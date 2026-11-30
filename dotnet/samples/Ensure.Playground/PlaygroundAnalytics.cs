@@ -23,6 +23,62 @@ public sealed class PlaygroundAnalytics(IServiceProvider services, ILogger<Playg
         ("Demo developer", ["Admin"], ["experiment.simulate", "products.search", "orders.place", "checkout.complete"]),
     ];
 
+    private static string Hex(Random rng, int bytes)
+    {
+        var b = new byte[bytes];
+        rng.NextBytes(b);
+        return Convert.ToHexString(b).ToLowerInvariant();
+    }
+
+    /// <summary>A first load of the playground page like the real one: document, bundle, then the API calls it makes.</summary>
+    private static IngestPageLoad DemoLoad(Random rng, DateTimeOffset at, double slow, bool search, AnalyticsDbContext db)
+    {
+        double J(double ms) => Math.Round(ms * slow * (0.8 + rng.NextDouble() * 0.6), 1);
+        var requests = new List<IngestRequest>();
+        double t = 0;
+        IngestRequest Add(string url, string type, double start, double duration, long size, string method = "GET", int status = 200)
+        {
+            var r = new IngestRequest
+            {
+                Url = "http://localhost:5100" + url, Type = type, Method = method, Status = status, Start = start, Duration = duration,
+                Wait = Math.Round(duration * 0.7, 1), Receive = Math.Round(duration * 0.25, 1), TransferSize = size, EncodedSize = size, DecodedSize = size * 3, Protocol = "http/1.1",
+            };
+            requests.Add(r);
+            return r;
+        }
+        var doc = Add("/", "document", 0, J(40), 1_200);
+        t = doc.Duration!.Value + 5;
+        var main = Add("/main-HXQ5ZK3T.js", "script", t, J(120), 310_000);
+        Add("/styles-5INURTSO.css", "css", t + 2, J(30), 4_000);
+        t += main.Duration!.Value + 20;
+        Add("/_ensure/flags/sdk/evaluate", "fetch", t, J(35), 900, "POST");
+        // /api/me, then the calls that wait for it: a small waterfall, like the real page.
+        var me = Add("/api/me", "fetch", t + 3, J(25), 400);
+        var flags = Add("/api/server-flags", "fetch", me.Start!.Value + me.Duration!.Value + 4, J(45), 700);
+        var products = Add("/api/products", "fetch", flags.Start!.Value + flags.Duration!.Value + 4, J(60), 2_100);
+        var end = products.Start!.Value + products.Duration!.Value;
+        if (search)
+        {
+            // Search does an N+1 on the server: one query per product.
+            var s = Add("/api/products/search", "fetch", end + 400, J(380), 1_800);
+            s.TraceId = Hex(rng, 16);
+            s.SpanId = Hex(rng, 8);
+            db.ServerRequests.Add(new AnalyticsServerRequest
+            {
+                At = at, Day = int.Parse(at.UtcDateTime.ToString("yyyyMMdd")), TraceId = s.TraceId, ParentSpanId = s.SpanId, Method = "GET",
+                Route = "/api/products/search", Status = 200, DurationMs = s.Duration!.Value - 20, DbCount = 13, DbMs = s.Duration!.Value - 60,
+                SlowestDbMs = 31, RepeatedDbMax = 12,
+            });
+            end = s.Start!.Value + s.Duration!.Value;
+        }
+        return new IngestPageLoad
+        {
+            Kind = "load", At = at.ToUnixTimeMilliseconds(), Route = "/", Requests = requests, Duration = end + 50,
+            Ttfb = Math.Round(doc.Duration!.Value * 0.7, 1), Fcp = Math.Round(main.Start!.Value + main.Duration!.Value + 60, 1),
+            Lcp = Math.Round(end + 80, 1), DomContentLoaded = Math.Round(main.Start!.Value + main.Duration!.Value + 30, 1), LoadEvent = Math.Round(main.Start!.Value + main.Duration!.Value + 50, 1),
+        };
+    }
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         try
@@ -60,12 +116,16 @@ public sealed class PlaygroundAnalytics(IServiceProvider services, ILogger<Playg
                                 events.Add(new IngestEvent { Type = "feature", Feature = f, Name = "click", Route = "/", At = at.AddMinutes(rng.Next(30)).ToUnixTimeMilliseconds() });
                     }
                     var variant = rng.NextDouble() < 0.5 ? "bold" : "classic";
+                    var mobile = u == 2;
+                    var loads = new List<IngestPageLoad> { DemoLoad(rng, at, mobile ? 2.8 : 1, uses.Contains("products.search"), db) };
+                    await db.SaveChangesAsync(ct); // server timings first, so the load's hints can see them
                     var batch = new IngestBatch
                     {
                         App = "Ensure playground", Environment = "Development", Release = "0.1.0", SessionId = $"demo-{u}-{day}",
                         ViewportWidth = u == 2 ? 390 : 1440,
                         Variants = new() { ["checkout.button-style"] = System.Text.Json.JsonSerializer.SerializeToElement(variant) },
                         Events = events,
+                        Loads = loads,
                     };
                     await ingest.StoreAsync(user, batch, ct, allowPast: true);
                 }

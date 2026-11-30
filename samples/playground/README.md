@@ -56,7 +56,7 @@ in the `playground-data` volume with Docker. Delete it to start fresh; the flags
 6. **Bug reports.** Press "Convert currency (503)" or "Throw an error", then "Report a bug". Text in the screenshot
    is scrambled and the payout account is blocked out before anything leaves the browser. Annotate, send, and open
    the dashboard: the report has the console, failed request, error, and the flags and experiment you had.
-7. **Analytics.** The host seeds 30 days of usage by six demo users. Click a few buttons, then press Alt Shift H:
+7. **Analytics.** The host seeds 30 days of usage and page loads by six demo users. The Performance tab shows page speed, every load per user, and each load's network tab with the server's database queries (try a demo load with the N+1 hint), plus Download HAR. Click a few buttons, then press Alt Shift H:
    the heatmap is drawn over the real page, with click counts on the most-used buttons. Open the
    [analytics dashboard](http://localhost:5100/_ensure/analytics/dashboard): Features shows adoption by role and
    lists `reports.export` as unused; pick a feature for its trend, roles and the A/B variant split. Start the host with
